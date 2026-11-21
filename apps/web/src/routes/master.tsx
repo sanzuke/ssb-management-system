@@ -2,6 +2,7 @@ import { A, useNavigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import KepalaHalaman from "~/components/KepalaHalaman";
 import { createSignal, onMount, Show } from "solid-js";
+import LogoSsb from "~/components/LogoSsb";
 import MasterSection from "~/components/MasterSection";
 import Memuat from "~/components/Memuat";
 import { getMe, type Me } from "~/lib/api";
@@ -32,6 +33,7 @@ export default function Master() {
           sub={`Kelompok usia, periode, dan lokasi latihan dipakai di data siswa dan jadwal.${role() === "admin_ssb" ? "" : " Hanya admin SSB yang bisa mengubahnya."}`}
         />
         <Show when={canRead()} fallback={<p>Halaman ini hanya untuk admin, pelatih, dan koordinator.</p>}>
+          <LogoSsb canWrite={role() === "admin_ssb"} />
           <MasterSection
             title="Kelompok usia (KU)"
             path="/age-groups"

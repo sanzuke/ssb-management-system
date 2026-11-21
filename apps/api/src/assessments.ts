@@ -25,8 +25,9 @@ import { visibleTo as playersVisibleTo } from "./players";
 import { activeInjuries } from "./injuries";
 import { type Notifier } from "./push";
 import { zv } from "./validator";
-import { reportHtml } from "./report/html";
+import { reportHtml, type ReportData } from "./report/html";
 import { renderPdf, reportUnavailable } from "./report/pdf";
+import { photoMime, photoStore, sniffImage } from "./photo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = (what: string) => new HttpError(404, "not_found", `${what} tidak ditemukan`);
@@ -105,7 +106,7 @@ async function planItems(tx: Tx, playerId: string, periodId: string): Promise<De
   return rows.map((r) => ({ ...r, aspect: r.aspect as AssessmentAspect | null }));
 }
 
-export function assessmentRoutes(db: Db, opts: { notifier: Notifier }) {
+export function assessmentRoutes(db: Db, opts: { notifier: Notifier; uploadDir: string }) {
   const member = (c: { get: (k: "auth") => any }) => c.get("auth")!.member as Member;
 
   /** Siswa yang boleh dilihat peran ini (sama dengan daftar siswa); di luar batas dijawab 404. */
@@ -126,6 +127,57 @@ export function assessmentRoutes(db: Db, opts: { notifier: Notifier }) {
     sortOrder: r.sortOrder,
     active: r.active,
   });
+
+  const photos = photoStore(opts.uploadDir);
+  /** Gambar tersimpan sebagai data URI agar rapor berdiri sendiri; null bila tidak ada atau bukan gambar. */
+  const dataUri = async (key: string | null | undefined) => {
+    const bytes = key ? await photos.get(key) : null;
+    const ext = bytes ? sniffImage(bytes) : null;
+    return bytes && ext ? `data:${photoMime(ext)};base64,${Buffer.from(bytes).toString("base64")}` : null;
+  };
+  /** Semua data rapor satu periode. Akses sama dengan membaca penilaian: orang tua hanya yang sudah terbit dan hanya anaknya. */
+  const loadReport = (m: Member, playerId: string, periodId: string): Promise<ReportData> =>
+    withTenant(db, m.ssbId, async (tx) => {
+      await visiblePlayer(tx, m, playerId);
+      const all = await views(tx, eq(A.playerId, playerId), m.role === "orang_tua");
+      const i = all.findIndex((x) => x.period.id === periodId);
+      if (i < 0) throw notFound("Penilaian");
+      const [pl] = await tx
+        .select({ fullName: schema.player.fullName, photoKey: schema.player.photoKey })
+        .from(schema.player)
+        .where(eq(schema.player.id, playerId))
+        .limit(1);
+      const [s] = await tx
+        .select({ name: schema.ssb.name, city: schema.ssb.city, province: schema.ssb.province, logoKey: schema.ssb.logoKey })
+        .from(schema.ssb)
+        .limit(1);
+      const rows = await tx
+        .select({ status: schema.attendance.status, n: sql<number>`count(*)::int` })
+        .from(schema.attendance)
+        .innerJoin(
+          schema.trainingSession,
+          and(eq(schema.trainingSession.ssbId, schema.attendance.ssbId), eq(schema.trainingSession.id, schema.attendance.sessionId)),
+        )
+        .where(and(eq(schema.attendance.playerId, playerId), eq(schema.trainingSession.periodId, periodId)))
+        .groupBy(schema.attendance.status);
+      const n = (st: string) => rows.find((r) => r.status === st)?.n ?? 0;
+      const attendance = { hadir: n("hadir"), izin: n("izin"), sakit: n("sakit"), alpa: n("alpa"), percent: null as number | null };
+      const total = attendance.hadir + attendance.izin + attendance.sakit + attendance.alpa;
+      if (total > 0) attendance.percent = Math.round((attendance.hadir / total) * 1000) / 10;
+      const plan = await planItems(tx, playerId, periodId);
+      const [photoDataUri, ssbLogoDataUri] = await Promise.all([dataUri(pl?.photoKey), dataUri(s?.logoKey)]);
+      return {
+        ssbName: s?.name ?? "",
+        ssbLogoDataUri,
+        ssbAddress: [s?.city, s?.province].filter(Boolean).join(", ") || null,
+        player: { fullName: pl!.fullName, photoDataUri },
+        assessment: all[i]!,
+        previous: all[i + 1],
+        attendance,
+        plan,
+        generatedAt: new Date(),
+      };
+    });
 
   return (
     new Hono<AppEnv>()
@@ -337,43 +389,19 @@ export function assessmentRoutes(db: Db, opts: { notifier: Notifier }) {
         return c.json(out);
       })
 
-      // Rapor PDF satu periode. Akses sama dengan membaca penilaian: orang tua hanya yang sudah terbit dan hanya anaknya.
-      .get("/players/:playerId/assessments/:periodId/report", requirePermission("assessment.read"), async (c) => {
-        const m = member(c);
-        const playerId = idOf(c.req.param("playerId"), "Siswa");
-        const periodId = idOf(c.req.param("periodId"), "Periode");
-        const data = await withTenant(db, m.ssbId, async (tx) => {
-          await visiblePlayer(tx, m, playerId);
-          const all = await views(tx, eq(A.playerId, playerId), m.role === "orang_tua");
-          const i = all.findIndex((x) => x.period.id === periodId);
-          if (i < 0) throw notFound("Penilaian");
-          const [pl] = await tx
-            .select({
-              fullName: schema.player.fullName,
-              memberNo: schema.player.memberNo,
-              birthDate: schema.player.birthDate,
-              position: schema.player.position,
-            })
-            .from(schema.player)
-            .where(eq(schema.player.id, playerId))
-            .limit(1);
-          const [s] = await tx.select({ name: schema.ssb.name }).from(schema.ssb).limit(1);
-          const rows = await tx
-            .select({ status: schema.attendance.status, n: sql<number>`count(*)::int` })
-            .from(schema.attendance)
-            .innerJoin(
-              schema.trainingSession,
-              and(eq(schema.trainingSession.ssbId, schema.attendance.ssbId), eq(schema.trainingSession.id, schema.attendance.sessionId)),
-            )
-            .where(and(eq(schema.attendance.playerId, playerId), eq(schema.trainingSession.periodId, periodId)))
-            .groupBy(schema.attendance.status);
-          const n = (st: string) => rows.find((r) => r.status === st)?.n ?? 0;
-          const attendance = { hadir: n("hadir"), izin: n("izin"), sakit: n("sakit"), alpa: n("alpa"), percent: null as number | null };
-          const total = attendance.hadir + attendance.izin + attendance.sakit + attendance.alpa;
-          if (total > 0) attendance.percent = Math.round((attendance.hadir / total) * 1000) / 10;
-          const plan = await planItems(tx, playerId, periodId);
-          return { ssbName: s?.name ?? "", player: pl!, assessment: all[i]!, previous: all[i + 1], attendance, plan, generatedAt: new Date() };
+      // Pratinjau rapor: HTML yang sama dengan sumber PDF. CSP menutup skrip dan sumber luar; hanya gambar data: (foto) yang boleh.
+      .get("/players/:playerId/assessments/:periodId/report/preview", requirePermission("assessment.read"), async (c) => {
+        const data = await loadReport(member(c), idOf(c.req.param("playerId"), "Siswa"), idOf(c.req.param("periodId"), "Periode"));
+        return c.html(reportHtml(data), 200, {
+          "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'self'",
+          "X-Content-Type-Options": "nosniff",
+          "Cache-Control": "private, no-store",
         });
+      })
+
+      // Rapor PDF satu periode.
+      .get("/players/:playerId/assessments/:periodId/report", requirePermission("assessment.read"), async (c) => {
+        const data = await loadReport(member(c), idOf(c.req.param("playerId"), "Siswa"), idOf(c.req.param("periodId"), "Periode"));
         let pdf: Uint8Array;
         try {
           pdf = await renderPdf(reportHtml(data));

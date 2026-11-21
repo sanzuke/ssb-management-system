@@ -102,7 +102,7 @@ export function createApp(
       .route("/auth/google", googleRoutes(db, { provider: google, secret: env.SESSION_SECRET, webUrl, secureCookie }))
       .route("/auth", authRoutes(db, { secureCookie }))
       .route("/invitations", invitationRoutes(db, { secureCookie, webUrl }))
-      .route("/", masterRoutes(db))
+      .route("/", masterRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", playerRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", documentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", sessionRoutes(db, { notifier }))
@@ -141,7 +141,7 @@ export function createApp(
         }),
       )
       .route("/", memberRoutes(db))
-      .route("/", assessmentRoutes(db, { notifier }))
+      .route("/", assessmentRoutes(db, { notifier, uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", badgeRoutes(db))
       .route("/", injuryRoutes(db))
       .route("/", positionWeightRoutes(db))

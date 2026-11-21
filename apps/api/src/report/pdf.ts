@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { HttpError } from "../errors";
 
-const SCRIPT = new URL("./render-pdf.mjs", import.meta.url).pathname;
+const SCRIPT = fileURLToPath(new URL("./render-pdf.mjs", import.meta.url));
 const TIMEOUT_MS = 30_000;
 const MAX_PARALLEL = 2;
 

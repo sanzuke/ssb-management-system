@@ -267,6 +267,13 @@
       "when": 1794891608565,
       "tag": "0037_pengajuan_izin_push",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1795298269597,
+      "tag": "0038_logo_ssb",
+      "breakpoints": true
     }
   ]
 }

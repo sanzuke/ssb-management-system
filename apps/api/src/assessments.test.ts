@@ -370,6 +370,44 @@ run("penilaian pemain (skala 1-10)", () => {
     expect((await rapor(w.ali, lain.cookie)).status).toBe(404); // pelatih di luar KU
     expect((await rapor(w.ali, w.admin)).status).not.toBe(404);
 
+    // Pratinjau HTML: akses sama dengan PDF, dan tidak butuh Chromium.
+    const pratinjau = (player: string, cookie?: string) => call("GET", `/players/${player}/assessments/${w.period}/report/preview`, cookie);
+    expect((await pratinjau(w.ali)).status).toBe(401);
+    expect((await pratinjau(w.bima, ortu.cookie)).status).toBe(404);
+    expect((await pratinjau(w.ali, lain.cookie)).status).toBe(404);
+    for (const cookie of [w.admin, ortu.cookie]) {
+      const res = await pratinjau(w.ali, cookie);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      expect(res.headers.get("content-security-policy")).toContain("default-src 'none'");
+      expect(res.headers.get("cache-control")).toContain("no-store");
+      const html = await res.text();
+      expect(html).toContain("Rapor perkembangan pemain");
+      expect(html).toContain("Rajin &lt;b&gt;berlatih&lt;/b&gt; &amp; tekun");
+      expect(html).toContain("Target: Gol 3 dari 5");
+    }
+
+    // Logo SSB: hanya admin yang mengunggah; berkas harus gambar; logo muncul di kop pratinjau.
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52]);
+    const unggah = (cookie: string, bytes: Uint8Array) => {
+      const f = new FormData();
+      f.set("file", new File([bytes as BlobPart], "logo.png"));
+      return app.request("/ssb/logo", { method: "PUT", headers: { cookie, origin: "http://localhost:3001" }, body: f });
+    };
+    expect((await unggah(w.pelatih.cookie, png)).status).toBe(403);
+    expect((await unggah(w.admin, new TextEncoder().encode("bukan gambar sama sekali"))).status).toBe(415);
+    expect((await json(await call("GET", "/ssb/profile", w.admin))).logoV).toBeNull();
+    const up = await unggah(w.admin, png);
+    expect(up.status).toBe(200);
+    expect((await json(await call("GET", "/ssb/profile", w.admin))).logoV).toBe((await json(up)).logoV);
+    const logo = await call("GET", "/ssb/logo", w.admin);
+    expect(logo.status).toBe(200);
+    expect(logo.headers.get("content-type")).toBe("image/png");
+    expect((await (await pratinjau(w.ali, ortu.cookie)).text())).toContain('<img class="logo" src="data:image/png;base64,');
+    expect((await call("DELETE", "/ssb/logo", w.admin)).status).toBe(204);
+    expect((await call("GET", "/ssb/logo", w.admin)).status).toBe(404);
+    expect(await (await pratinjau(w.ali, ortu.cookie)).text()).not.toContain('class="logo"');
+
     const chromium = process.env.CHROMIUM_PATH;
     if (!chromium) return; // render PDF butuh Chromium; akses di atas sudah teruji
     for (const cookie of [w.admin, ortu.cookie]) {
@@ -385,7 +423,7 @@ run("penilaian pemain (skala 1-10)", () => {
       expect(ms).toBeLessThan(10_000);
       const file = `/tmp/rapor-uji-${uid}.pdf`;
       await Bun.write(file, buf);
-      const text = Bun.spawnSync(["pdftotext", "-layout", file, "-"]).stdout.toString();
+      const text = Bun.which("pdftotext") ? Bun.spawnSync(["pdftotext", "-layout", file, "-"]).stdout.toString() : "";
       if (text) {
         expect(text).toContain("Ali");
         expect(text).toContain("Semester 1");

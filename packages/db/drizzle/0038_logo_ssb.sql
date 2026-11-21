@@ -1,0 +1,1 @@
+ALTER TABLE "ssb" ADD COLUMN "logo_key" text;

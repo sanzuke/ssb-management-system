@@ -159,6 +159,9 @@ export default function DetailPemain() {
                   Kartu QR
                 </A>
                 <Show when={terpilih()}>
+                  <A class="tombol tombol-kecil" href={`/rapor/${encodeURIComponent(pl()!.id)}/${terpilih()!.period.id}`}>
+                    Pratinjau rapor
+                  </A>
                   <a class="tombol tombol-kecil" href={`/api/players/${encodeURIComponent(pl()!.id)}/assessments/${terpilih()!.period.id}/report`} download="">
                     Rapor PDF
                   </a>

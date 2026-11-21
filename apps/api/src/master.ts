@@ -6,6 +6,8 @@ import { HttpError } from "./errors";
 import { requirePermission, type AppEnv } from "./auth/middleware";
 import { isUniqueViolation } from "./auth/service";
 import { zv } from "./validator";
+import { bodyLimit } from "hono/body-limit";
+import { newPhotoKey, PHOTO_MAX_BYTES, photoExt, photoMime, photoStore, photoVersion, sniffImage } from "./photo";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = (what: string) => new HttpError(404, "not_found", `${what} tidak ditemukan`);
@@ -38,13 +40,68 @@ async function assertNoOverlap(tx: Tx, ssbId: string, minAge: number, maxAge: nu
   if (hit) throw new HttpError(409, "age_overlap", `Rentang usia tumpang tindih dengan ${hit.name} (${hit.minAge}-${hit.maxAge} tahun)`);
 }
 
-export function masterRoutes(db: Db) {
+export function masterRoutes(db: Db, opts: { uploadDir: string }) {
+  const logos = photoStore(opts.uploadDir);
   const read = requirePermission("master.read");
   const write = requirePermission("master.write");
   const ssbOf = (c: { get: (k: "auth") => any }) => c.get("auth")!.member!.ssbId as string;
 
   return (
     new Hono<AppEnv>()
+      // ---- Logo SSB (tampil di kop rapor). Berkas hanya bisa dibaca lewat endpoint ini, dengan login. ----
+      .get("/ssb/profile", read, async (c) => {
+        const [row] = await withTenant(db, ssbOf(c), (tx) => tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1));
+        return c.json({ logoV: photoVersion(row?.key ?? null) });
+      })
+      .put(
+        "/ssb/logo",
+        write,
+        bodyLimit({
+          maxSize: PHOTO_MAX_BYTES + 64 * 1024,
+          onError: () => {
+            throw new HttpError(413, "photo_too_large", "Logo terlalu besar (maksimal 2 MB)");
+          },
+        }),
+        async (c) => {
+          const ssbId = ssbOf(c);
+          const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+          const file = body.file;
+          if (!(file instanceof File)) throw new HttpError(400, "bad_request", 'Kirim berkas logo pada kolom "file"');
+          if (file.size > PHOTO_MAX_BYTES) throw new HttpError(413, "photo_too_large", "Logo terlalu besar (maksimal 2 MB)");
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const ext = sniffImage(bytes);
+          if (!ext) throw new HttpError(415, "photo_type", "Logo harus berformat JPG, PNG, atau WebP");
+          const key = newPhotoKey(ssbId, "logo", ext);
+          const old = await withTenant(db, ssbId, async (tx) => {
+            const [cur] = await tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1);
+            await logos.put(key, bytes);
+            await tx.update(schema.ssb).set({ logoKey: key }).where(eq(schema.ssb.id, ssbId));
+            return cur?.key ?? null;
+          });
+          if (old) await logos.remove(old);
+          return c.json({ logoV: photoVersion(key) });
+        },
+      )
+      .get("/ssb/logo", read, async (c) => {
+        const [row] = await withTenant(db, ssbOf(c), (tx) => tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1));
+        const bytes = row?.key ? await logos.get(row.key) : null;
+        if (!row?.key || !bytes) throw notFound("Logo");
+        return c.body(bytes, 200, {
+          "content-type": photoMime(photoExt(row.key)),
+          "cache-control": "private, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+        });
+      })
+      .delete("/ssb/logo", write, async (c) => {
+        const ssbId = ssbOf(c);
+        const old = await withTenant(db, ssbId, async (tx) => {
+          const [cur] = await tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1);
+          await tx.update(schema.ssb).set({ logoKey: null }).where(eq(schema.ssb.id, ssbId));
+          return cur?.key ?? null;
+        });
+        if (old) await logos.remove(old);
+        return c.body(null, 204);
+      })
       // ---- Kelompok usia (KU) ----
       .get("/age-groups", read, async (c) =>
         c.json(

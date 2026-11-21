@@ -1,11 +1,19 @@
-import { assessmentAspects, aspectLabel, SCORE_MAX } from "@ssb/shared/aspects";
+import { aspectLabel, pitaDari, SCORE_MAX } from "@ssb/shared/aspects";
 import type { AssessmentView, DevelopmentPlanItem } from "@ssb/shared";
 
 export type ReportData = {
   ssbName: string;
-  player: { fullName: string; memberNo: string | null; birthDate: string; position: string | null };
+  /** Logo SSB sebagai data URI; null bila belum diunggah. */
+  ssbLogoDataUri: string | null;
+  /** Kota dan provinsi SSB, sudah digabung; kosong bila belum diisi. */
+  ssbAddress: string | null;
+  player: {
+    fullName: string;
+    /** Foto siswa sebagai data URI (gambar disisipkan agar rapor berdiri sendiri); null bila belum ada. */
+    photoDataUri: string | null;
+  };
   assessment: AssessmentView;
-  /** Penilaian periode sebelumnya yang boleh dilihat pembaca ini; dipakai sebagai pembanding di radar. */
+  /** Penilaian periode sebelumnya yang boleh dilihat pembaca ini; dipakai untuk kolom Sebelumnya dan Perubahan. */
   previous?: AssessmentView;
   attendance: { hadir: number; izin: number; sakit: number; alpa: number; percent: number | null };
   plan: DevelopmentPlanItem[];
@@ -14,111 +22,111 @@ export type ReportData = {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const koma = (n: number) => String(n).replace(".", ",");
-const tanggal = (iso: string) =>
-  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const bulanTahun = (iso: string) =>
+  new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 
-// Radar enam aspek sebagai SVG statis. Geometri sama dengan grafik di web.
-const W = 360;
-const H = 290;
-const CX = W / 2;
-const CY = 150;
-const R = 84;
-const sudut = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / assessmentAspects.length;
-const titik = (i: number, v: number) => [CX + Math.cos(sudut(i)) * R * (v / SCORE_MAX), CY + Math.sin(sudut(i)) * R * (v / SCORE_MAX)] as const;
-const f = (n: number) => n.toFixed(1);
-
-function bentuk(a: AssessmentView) {
-  const pts = assessmentAspects
-    .map((k, i) => ({ i, v: a.aspects.find((x) => x.aspect === k)?.average ?? null }))
-    .filter((p): p is { i: number; v: number } => p.v !== null);
-  const d = pts.map((p, n) => `${n === 0 ? "M" : "L"}${titik(p.i, p.v).map(f).join(",")}`).join(" ") + (pts.length > 2 ? "Z" : "");
-  return { pts, d };
+/** Kalimat kesimpulan dari selisih rata-rata dua periode. Ambang "pesat" 1,5 poin; di bawah 0,3 dianggap stabil (sama dengan tren di aplikasi). */
+export function kesimpulan(nama: string, overall: number | null, previous: number | null): string {
+  if (overall === null) return "Belum ada skor untuk disimpulkan.";
+  if (previous === null) return `Ini penilaian pertama ${nama}. Nilai ini menjadi titik awal untuk memantau perkembangan berikutnya.`;
+  const d = Math.round((overall - previous) * 10) / 10;
+  if (d >= 1.5) return `${nama} berkembang pesat. Pertahankan semangatnya!`;
+  if (d >= 0.3) return `${nama} menunjukkan peningkatan. Terus tingkatkan latihannya!`;
+  if (d > -0.3) return `${nama} stabil di level yang sama. Tantang diri dengan target baru.`;
+  return `${nama} mengalami penurunan. Perlu perhatian dan latihan tambahan.`;
 }
 
-export function radarSvg(a: AssessmentView, prev?: AssessmentView): string {
-  const rings = [2, 4, 6, 8, 10]
-    .map((r) => `<polygon class="cincin" points="${assessmentAspects.map((_, i) => titik(i, r).map(f).join(",")).join(" ")}"/>`)
-    .join("");
-  const axes = assessmentAspects
-    .map((k, i) => {
-      const [x, y] = titik(i, SCORE_MAX);
-      const lx = CX + Math.cos(sudut(i)) * (R + 20);
-      const ly = CY + Math.sin(sudut(i)) * (R + 20);
-      const anchor = Math.abs(Math.cos(sudut(i))) < 0.2 ? "middle" : Math.cos(sudut(i)) > 0 ? "start" : "end";
-      const words = aspectLabel[k].split(" ");
-      const tspans = words.map((w, n) => `<tspan x="${f(lx)}" dy="${n === 0 ? (words.length > 1 ? "-0.5em" : "0") : "1.2em"}">${esc(w)}</tspan>`).join("");
-      return `<line class="poros" x1="${CX}" y1="${CY}" x2="${f(x)}" y2="${f(y)}"/><text class="lp" x="${f(lx)}" y="${f(ly + 4)}" text-anchor="${anchor}">${tspans}</text>`;
-    })
-    .join("");
-  const cur = bentuk(a);
-  const dots = cur.pts.map((p) => `<circle class="dot" cx="${titik(p.i, p.v).map(f).join('" cy="')}" r="4"/>`).join("");
-  const lalu = prev ? `<path class="lalu" d="${bentuk(prev).d}"/>` : "";
-  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Radar enam aspek">${rings}${axes}<text class="ls" x="${CX + 3}" y="${CY - R * 0.5 + 3}">5</text><text class="ls" x="${CX + 3}" y="${CY - R + 3}">10</text>${lalu}<path class="kini" d="${cur.d}"/>${dots}</svg>`;
+function perubahan(now: number, before: number | undefined): string {
+  if (before === undefined) return `<span class="chip baru">Baru</span>`;
+  const d = now - before;
+  if (d > 0) return `<span class="chip naik">Naik ${d}</span>`;
+  if (d < 0) return `<span class="chip turun">Turun ${-d}</span>`;
+  return `<span class="chip tetap">Tetap</span>`;
 }
 
 const CSS = `
-@page { size: A4; margin: 16mm 15mm; }
+@page { size: A4; margin: 14mm 15mm; }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Atkinson Hyperlegible Next", "Segoe UI", "DejaVu Sans", Arial, sans-serif; color: #14201a; font-size: 10pt; line-height: 1.4; }
-header { background: #1b4d36; color: #f4f6ef; padding: 14px 18px; border-radius: 6px; }
-header .ssb { font-size: 9.5pt; opacity: .85; }
-header h1 { margin: 2px 0 0; font-size: 20pt; letter-spacing: -.01em; }
-.meta { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 24px; margin: 12px 0 4px; }
-.meta div { display: flex; gap: 8px; }
-.meta dt { color: #56655b; min-width: 96px; }
-.meta dd { margin: 0; font-weight: 700; }
-h2 { font-size: 12pt; margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 2px solid #1b4d36; break-after: avoid; }
-.ringkas { display: flex; gap: 20px; align-items: stretch; }
-.angka { align-self: flex-start; border: 1px solid #c9d1c4; border-radius: 6px; padding: 10px 16px; min-width: 120px; }
-.angka b { display: block; font-size: 26pt; line-height: 1.1; color: #1b4d36; }
-.angka span { color: #56655b; font-size: 9pt; }
-.radar { flex: 1; max-width: 300px; }
-.radar svg { width: 100%; height: auto; display: block; }
-.cincin { fill: none; stroke: #c9d1c4; stroke-width: 1; }
-.poros { stroke: #c9d1c4; stroke-width: 1; }
-.lp { font-size: 11px; fill: #14201a; }
-.ls { font-size: 10px; fill: #56655b; }
-.kini { fill: #2a8a57; fill-opacity: .18; stroke: #2a8a57; stroke-width: 2.5; stroke-linejoin: round; }
-.lalu { fill: none; stroke: #c0841a; stroke-width: 2.5; stroke-dasharray: 6 4; stroke-linejoin: round; }
-.dot { fill: #2a8a57; stroke: #fff; stroke-width: 1.5; }
-.legenda { display: flex; gap: 16px; font-size: 9pt; margin-top: 2px; }
-.legenda i { display: inline-block; width: 22px; border-top: 2.5px solid #2a8a57; vertical-align: middle; margin-right: 6px; }
-.legenda i.lalu { border-top: 2.5px dashed #c0841a; background: none; }
-.aspek { break-inside: avoid; margin-bottom: 8px; }
-.aspek h3 { margin: 10px 0 4px; font-size: 11pt; display: flex; justify-content: space-between; }
-.aspek h3 small { color: #56655b; font-weight: 400; font-size: 9.5pt; }
-.butir { display: grid; grid-template-columns: 1fr 130px 26px; gap: 10px; align-items: center; padding: 2px 0; border-bottom: 1px solid #e3e8df; }
-.bar { height: 7px; background: #e3e8df; border-radius: 4px; overflow: hidden; }
-.bar span { display: block; height: 100%; background: #1b4d36; }
-.skor { text-align: right; font-weight: 700; }
+body { margin: 0; font-family: "Plus Jakarta Sans", "Segoe UI", "DejaVu Sans", Arial, sans-serif; color: #17265a; font-size: 10pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.kop { display: flex; align-items: center; gap: 14px; }
+.kop .logo { width: 20mm; height: 20mm; object-fit: contain; flex: none; }
+.kop .nama { flex: 1; text-align: center; }
+.kop.ada-logo .nama { padding-right: 20mm; }
+.kop h1 { margin: 0; font-size: 17pt; letter-spacing: .06em; text-transform: uppercase; }
+.kop p { margin: 2px 0 0; color: #6b7390; font-size: 9.5pt; }
+.garis { border: 0; border-top: 2px solid #17265a; border-bottom: 1px solid #17265a; height: 4px; margin: 10px 0 14px; }
+.judul { text-align: center; margin: 0; font-size: 12.5pt; letter-spacing: .14em; text-transform: uppercase; }
+.periode { text-align: center; color: #6b7390; margin: 4px 0 14px; font-size: 9.5pt; }
+.pemain { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.foto { width: 22mm; height: 26mm; border-radius: 6px; background: #dfe6f7; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22pt; font-weight: 700; color: #6b7390; }
+.foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pemain dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+.pemain dt { color: #6b7390; }
+.pemain dd { margin: 0; font-weight: 700; }
+.ringkas { display: flex; border: 1px solid #cfd6e6; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; break-inside: avoid; }
+.angka { text-align: center; padding-right: 18px; border-right: 1px solid #cfd6e6; min-width: 30mm; flex: none; }
+.angka b { display: block; font-size: 26pt; line-height: 1.1; }
+.angka span { color: #6b7390; font-size: 8.5pt; }
+.simpulan { padding-left: 18px; }
+.simpulan p { margin: 0; }
+.simpulan .arah { color: #6b7390; font-size: 9pt; margin-top: 3px; }
+.simpulan .arah b { color: #17265a; }
+.simpulan .arah b.kini { color: #1f8a4c; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+thead { display: table-header-group; }
+th { background: #17265a; color: #fff; font-size: 8.5pt; padding: 6px 8px; text-align: center; }
+th:first-child, td:first-child { text-align: left; }
+td { border: 1px solid #cfd6e6; padding: 6px 8px; text-align: center; }
+tr { break-inside: avoid; }
+td.sekarang { font-weight: 700; }
+tr.kelompok td { background: #e6eaf5; font-weight: 700; text-align: left; }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 4px; font-size: 8.5pt; font-weight: 600; }
+.chip.naik { background: #dff3e6; color: #1f8a4c; }
+.chip.turun { background: #fbe1e1; color: #b3261e; }
+.chip.tetap, .chip.baru { background: #e9ecf3; color: #6b7390; }
+h2 { font-size: 12pt; margin: 14px 0 6px; break-after: avoid; }
+.catatan { margin: 0; color: #4a5272; white-space: pre-wrap; break-inside: avoid; }
 .hadir { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; }
-.hadir div { border: 1px solid #c9d1c4; border-radius: 6px; padding: 6px 4px; }
-.hadir b { display: block; font-size: 15pt; }
-.hadir span { font-size: 9pt; color: #56655b; }
-.catatan { background: #f4f6ef; border-left: 4px solid #f0c23b; padding: 8px 12px; margin: 0; white-space: pre-wrap; break-inside: avoid; }
-.rencana { break-inside: avoid; margin: 0 0 6px; padding: 6px 0; border-bottom: 1px solid #e3e8df; }
+.hadir div { border: 1px solid #cfd6e6; border-radius: 8px; padding: 6px 4px; }
+.hadir b { display: block; font-size: 14pt; }
+.hadir span { font-size: 8.5pt; color: #6b7390; }
+.rencana { break-inside: avoid; margin: 0 0 6px; padding: 6px 0; border-bottom: 1px solid #e3e7f2; }
 .rencana b { display: block; }
-.rencana small { color: #56655b; }
+.rencana small { color: #6b7390; }
 .rencana p { margin: 2px 0 0; white-space: pre-wrap; }
-.kosong { color: #56655b; margin: 4px 0; }
-footer { margin-top: 14px; font-size: 8.5pt; color: #56655b; border-top: 1px solid #c9d1c4; padding-top: 6px; }
+.kosong { color: #6b7390; margin: 4px 0; }
+footer { margin-top: 18px; padding-top: 6px; border-top: 1px solid #cfd6e6; text-align: right; font-size: 8.5pt; color: #6b7390; }
 `;
 
-/** HTML rapor satu siswa untuk satu periode. Semua teks dari data di-escape; tanpa skrip dan tanpa sumber luar. */
+/** HTML rapor satu siswa untuk satu periode, dipakai untuk pratinjau dan sumber PDF. Semua teks dari data di-escape; tanpa skrip dan tanpa sumber luar. */
 export function reportHtml(d: ReportData): string {
   const a = d.assessment;
-  const rows = (aspect: string) => a.scores.filter((s) => s.aspect === aspect);
-  const aspects = a.aspects
-    .map(
-      (x) =>
-        `<section class="aspek"><h3>${esc(aspectLabel[x.aspect])} <small>rata-rata ${koma(x.average)}</small></h3>${rows(x.aspect)
-          .map(
-            (s) =>
-              `<div class="butir"><span>${esc(s.name)}</span><span class="bar"><span style="width:${s.score * 10}%"></span></span><span class="skor">${s.score}</span></div>`,
-          )
-          .join("")}</section>`,
-    )
+  const prev = d.previous;
+  const nama = d.player.fullName;
+  const depan = nama.trim().split(/\s+/)[0] ?? nama;
+  const before = new Map((prev?.scores ?? []).map((s) => [s.indicatorId, s.score]));
+
+  const rows = a.aspects
+    .map((x) => {
+      const items = a.scores
+        .filter((s) => s.aspect === x.aspect)
+        .map((s) => {
+          const b = before.get(s.indicatorId);
+          return `<tr><td>${esc(s.name)}</td><td>${b ?? "-"}</td><td class="sekarang">${s.score}</td><td>${perubahan(s.score, b)}</td><td>${pitaDari(s.score).kata}</td></tr>`;
+        })
+        .join("");
+      return `<tr class="kelompok"><td colspan="5">${esc(aspectLabel[x.aspect])}</td></tr>${items}`;
+    })
     .join("");
+  const tabel = rows
+    ? `<table><thead><tr><th>Aspek</th><th>Sebelumnya</th><th>Sekarang</th><th>Perubahan</th><th>Predikat</th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<p class="kosong">Belum ada skor.</p>`;
+
+  const att = d.attendance;
+  const attendance =
+    att.percent === null
+      ? `<p class="kosong">Belum ada absensi tercatat pada periode ini.</p>`
+      : `<div class="hadir"><div><b>${koma(att.percent)}%</b><span>hadir</span></div><div><b>${att.hadir}</b><span>hadir (kali)</span></div><div><b>${att.izin}</b><span>izin</span></div><div><b>${att.sakit}</b><span>sakit</span></div><div><b>${att.alpa}</b><span>alpa</span></div></div>`;
   const plan = d.plan.length
     ? d.plan
         .map(
@@ -127,39 +135,38 @@ export function reportHtml(d: ReportData): string {
         )
         .join("")
     : `<p class="kosong">Belum ada rencana pengembangan.</p>`;
-  const att = d.attendance;
-  const enoughForRadar = a.aspects.length >= 3;
-  const attendance =
-    att.percent === null
-      ? `<p class="kosong">Belum ada absensi tercatat pada periode ini.</p>`
-      : `<div class="hadir"><div><b>${koma(att.percent)}%</b><span>hadir</span></div><div><b>${att.hadir}</b><span>hadir (kali)</span></div><div><b>${att.izin}</b><span>izin</span></div><div><b>${att.sakit}</b><span>sakit</span></div><div><b>${att.alpa}</b><span>alpa</span></div></div>`;
-  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Rapor ${esc(d.player.fullName)} - ${esc(a.period.name)}</title><style>${CSS}</style></head><body>
-<header><div class="ssb">${esc(d.ssbName)}</div><h1>Rapor perkembangan siswa</h1></header>
-<dl class="meta">
-<div><dt>Nama</dt><dd>${esc(d.player.fullName)}</dd></div>
-<div><dt>Periode</dt><dd>${esc(a.period.name)}</dd></div>
-<div><dt>Nomor anggota</dt><dd>${esc(d.player.memberNo ?? "-")}</dd></div>
-<div><dt>Kelompok usia</dt><dd>${esc(a.ageGroup.name)}</dd></div>
-<div><dt>Tanggal lahir</dt><dd>${esc(tanggal(d.player.birthDate))}</dd></div>
-<div><dt>Dinilai</dt><dd>${esc(tanggal(a.assessedOn))}${a.assessor ? ` oleh ${esc(a.assessor)}` : ""}</dd></div>
-</dl>
-<h2>Ringkasan</h2>
+
+  const overall = a.overall;
+  const prevOverall = prev?.overall ?? null;
+  const arah =
+    overall !== null && prev && prevOverall !== null
+      ? `<p class="arah">${esc(prev.period.name)} <b>${koma(prevOverall)}</b> → ${esc(a.period.name)} <b class="kini">${koma(overall)}</b></p>`
+      : "";
+  const foto = d.player.photoDataUri
+    ? `<img src="${esc(d.player.photoDataUri)}" alt="Foto ${esc(nama)}">`
+    : esc((nama.trim()[0] ?? "?").toUpperCase());
+
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rapor ${esc(nama)} - ${esc(a.period.name)}</title><style>${CSS}</style></head><body>
+<div class="kop${d.ssbLogoDataUri ? " ada-logo" : ""}">${d.ssbLogoDataUri ? `<img class="logo" src="${esc(d.ssbLogoDataUri)}" alt="Logo ${esc(d.ssbName)}">` : ""}<div class="nama"><h1>${esc(d.ssbName)}</h1>${d.ssbAddress ? `<p>${esc(d.ssbAddress)}</p>` : ""}</div></div>
+<hr class="garis">
+<h2 class="judul">Rapor perkembangan pemain</h2>
+<p class="periode">Periode ${esc(bulanTahun(a.period.startDate))} – ${esc(bulanTahun(a.period.endDate))} (${esc(a.period.name)})</p>
+<div class="pemain"><div class="foto">${foto}</div><dl>
+<dt>Nama pemain :</dt><dd>${esc(nama)}</dd>
+<dt>Kelompok :</dt><dd>${esc(a.ageGroup.name)}</dd>
+<dt>Cabang olahraga :</dt><dd>Sepak bola</dd>
+</dl></div>
 <div class="ringkas">
-<div class="angka"><b>${a.overall === null ? "-" : koma(a.overall)}</b><span>rata-rata dari ${SCORE_MAX}</span></div>
-<div class="radar">${
-    enoughForRadar
-      ? `${radarSvg(a, d.previous)}<div class="legenda"><span><i></i>${esc(a.period.name)}</span>${d.previous ? `<span><i class="lalu"></i>${esc(d.previous.period.name)}</span>` : ""}</div>`
-      : `<p class="kosong">Radar muncul bila minimal tiga aspek sudah punya skor.</p>`
-  }</div>
+<div class="angka"><b>${overall === null ? "-" : koma(overall)}</b><span>Rata-rata${overall === null ? "" : ` · ${pitaDari(overall).kata}`}</span></div>
+<div class="simpulan"><p><b>Kesimpulan.</b> ${esc(kesimpulan(depan, overall, prevOverall))}</p>${arah}</div>
 </div>
-<h2>Skor per indikator</h2>
-${aspects || `<p class="kosong">Belum ada skor.</p>`}
+${tabel}
 <h2>Kehadiran latihan</h2>
 ${attendance}
 <h2>Rencana pengembangan</h2>
 ${plan}
 <h2>Catatan pelatih</h2>
-${a.note ? `<p class="catatan">${esc(a.note)}</p>` : `<p class="kosong">Tidak ada catatan.</p>`}
+${a.note ? `<p class="catatan">${esc(a.note)}</p>` : `<p class="kosong">Tidak ada catatan.</p>`}${a.assessor ? `<p class="kosong">Dinilai oleh ${esc(a.assessor)}.</p>` : ""}
 <footer>Skala skor 1 sampai ${SCORE_MAX}. Dibuat ${esc(d.generatedAt.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }))} WIB.</footer>
 </body></html>`;
 }

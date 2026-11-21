@@ -200,6 +200,9 @@ export default function NilaiPemain() {
                   <section class="master" aria-label={a().period.name}>
                     <div class="judul-periode">
                       <h2>{a().period.name}</h2>
+                      <A class="tombol" href={`/rapor/${encodeURIComponent(p.id)}/${a().period.id}`}>
+                        Pratinjau rapor
+                      </A>
                       <a class="tombol utama" href={`/api/players/${encodeURIComponent(p.id)}/assessments/${a().period.id}/report`} download="">
                         Unduh rapor (PDF)
                       </a>
@@ -226,6 +229,9 @@ export default function NilaiPemain() {
 
                 <Show when={current()}>
                   <p>
+                    <A class="tombol" href={`/rapor/${encodeURIComponent(p.id)}/${current()!.period.id}`}>
+                      Pratinjau rapor
+                    </A>{" "}
                     <a class="tombol utama" href={`/api/players/${encodeURIComponent(p.id)}/assessments/${current()!.period.id}/report`} download="">
                       Unduh rapor (PDF)
                     </a>
