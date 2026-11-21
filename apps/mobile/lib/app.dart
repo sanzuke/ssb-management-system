@@ -57,7 +57,7 @@ class _SsbAppState extends State<SsbApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'SSB App',
+      title: 'Family United Football Akademi',
       debugShowCheckedModeBanner: false,
       scaffoldMessengerKey: rootMessengerKey,
       routerConfig: _router,

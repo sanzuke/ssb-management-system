@@ -112,9 +112,9 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Icon(Icons.sports_soccer, size: 56, color: scheme.primary),
+                    Image.asset('assets/branding/logo.png', height: 120, semanticLabel: 'Logo Family United Football Akademi'),
                     const SizedBox(height: 12),
-                    Text('SSB App', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
+                    Text('Family United Football Akademi', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
                     Text('Masuk untuk pelatih dan orang tua', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
                     const SizedBox(height: 32),

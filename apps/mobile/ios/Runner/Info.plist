@@ -11,7 +11,7 @@
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>SSB App</string>
+		<string>Family United</string>
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>

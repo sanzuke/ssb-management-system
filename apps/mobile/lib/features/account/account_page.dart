@@ -160,7 +160,7 @@ class _AccountPageState extends State<AccountPage> {
         FutureBuilder<PackageInfo>(
           future: _info,
           builder: (context, snap) => snap.hasData
-              ? Text('SSB App versi ${snap.data!.version} (${snap.data!.buildNumber})', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline, fontSize: 12))
+              ? Text('Family United versi ${snap.data!.version} (${snap.data!.buildNumber})', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline, fontSize: 12))
               : const SizedBox.shrink(),
         ),
       ],
