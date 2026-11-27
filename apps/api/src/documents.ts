@@ -6,7 +6,7 @@ import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import { matchExportSchema, DOCUMENT_LABEL_MAX, DOCUMENT_MAX_BYTES, playerDocumentKindSchema, RAPORT_MAX, type PlayerDocument } from "@ssb/shared";
 import { HttpError } from "./errors";
 import { requirePermission, type AppEnv, type Auth, type Member } from "./auth/middleware";
-import { photoStore, sniffImage } from "./photo";
+import { photoMime, photoStore, sniffImage } from "./photo";
 import { visibleTo } from "./players";
 import { zv } from "./validator";
 import { mergeMatchPdf, matchPlayerHtml, type MatchDocument, type MatchPlayer } from "./report/match";
@@ -80,7 +80,7 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
       const ids = [...new Set(c.req.valid("json").playerIds)];
       const { ssbName, players } = await withTenant(db, m.ssbId, async (tx) => {
         const rows = await tx
-          .select({ id: schema.player.id, fullName: schema.player.fullName, birthPlace: schema.player.birthPlace, birthDate: schema.player.birthDate, motherName: schema.player.motherName })
+          .select({ id: schema.player.id, fullName: schema.player.fullName, birthPlace: schema.player.birthPlace, birthDate: schema.player.birthDate, motherName: schema.player.motherName, photoKey: schema.player.photoKey })
           .from(schema.player)
           .where(and(inArray(schema.player.id, ids), visibleTo(m)));
         if (rows.length !== ids.length) throw new HttpError(404, "not_found", "Ada siswa yang tidak ditemukan");
@@ -95,7 +95,10 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
         const players: MatchPlayer[] = [];
         for (const id of ids) {
           const r = byId.get(id)!;
-          players.push({ ...r, kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran") });
+          const pb = r.photoKey ? await store.get(r.photoKey) : null;
+          const pe = pb ? sniffImage(pb) : null;
+          const photoDataUri = pb && pe ? `data:${photoMime(pe)};base64,${Buffer.from(pb).toString("base64")}` : null;
+          players.push({ ...r, photoDataUri, kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran") });
         }
         return { ssbName: s?.name ?? "", players };
       });

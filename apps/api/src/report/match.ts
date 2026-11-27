@@ -11,6 +11,8 @@ export type MatchPlayer = {
   birthPlace: string | null;
   birthDate: string;
   motherName: string | null;
+  /** Foto siswa sebagai data URI; null bila belum ada. */
+  photoDataUri: string | null;
   kk: MatchDocument;
   akta: MatchDocument;
 };
@@ -23,6 +25,9 @@ h1 { margin: 0; font-size: 15pt; letter-spacing: .08em; text-transform: uppercas
 .garis { border: 0; border-top: 2px solid #17265a; margin: 8px 0 18px; }
 .ssb { text-align: center; color: #6b7390; margin: 4px 0 0; }
 table.data { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
+table.data td.foto { width: 40mm; padding: 6px; text-align: center; vertical-align: middle; background: #f4f6fb; }
+table.data td.foto img { width: 34mm; height: 44mm; object-fit: cover; object-position: center top; border-radius: 4px; }
+table.data td.foto span { color: #6b7390; font-weight: 400; font-size: 9pt; }
 table.data th { width: 38%; text-align: left; font-weight: 600; color: #6b7390; padding: 9px 10px; border: 1px solid #cfd6e6; background: #f4f6fb; }
 table.data td { padding: 9px 10px; border: 1px solid #cfd6e6; font-weight: 700; }
 h2 { font-size: 11pt; margin: 14px 0 6px; }
@@ -50,7 +55,7 @@ export function matchPlayerHtml(p: MatchPlayer, ssbName: string, generatedAt: Da
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(p.fullName)}</title><style>${CSS}</style></head><body>
 <h1>Data siswa untuk pertandingan</h1><p class="ssb">${esc(ssbName)}</p><hr class="garis">
 <table class="data">
-<tr><th>Nama</th><td>${esc(p.fullName)}</td></tr>
+<tr><th>Nama</th><td>${esc(p.fullName)}</td><td class="foto" rowspan="4">${p.photoDataUri ? `<img src="${esc(p.photoDataUri)}" alt="Foto ${esc(p.fullName)}">` : "<span>Foto belum ada</span>"}</td></tr>
 <tr><th>Tempat lahir</th><td>${p.birthPlace ? esc(p.birthPlace) : "-"}</td></tr>
 <tr><th>Tanggal lahir</th><td>${esc(tanggal(p.birthDate))}</td></tr>
 <tr><th>Nama ibu kandung</th><td>${p.motherName ? esc(p.motherName) : "-"}</td></tr>
