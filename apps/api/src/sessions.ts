@@ -8,6 +8,7 @@ import {
   type AttendanceRoster,
   type AttendanceSummary,
   type GuardianSession,
+  type PlayerAttendance,
   type TrainingSession,
 } from "@ssb/shared";
 import { HttpError } from "./errors";
@@ -375,6 +376,48 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
             // Siswa tidak aktif hanya tampil bila punya catatan pada rentang ini.
             .filter((r) => r.status === "aktif" || r.recorded > 0);
           return { period: period ?? null, ageGroup: group ?? null, sessionsHeld: held?.n ?? 0, players: rows };
+        });
+        return c.json(out);
+      })
+
+      // Kehadiran satu siswa untuk profil. Siswa yang boleh dilihat sama dengan daftar siswa (pelatih/korlas: KU ditugaskan; orang tua: anaknya).
+      .get("/players/:playerId/attendance", requirePermission("attendance.read"), async (c) => {
+        const m = member(c);
+        const playerId = c.req.param("playerId");
+        const periodId = c.req.query("periodId");
+        if (!UUID.test(playerId)) throw new HttpError(404, "not_found", "Siswa tidak ditemukan");
+        if (periodId && !UUID.test(periodId)) throw new HttpError(400, "bad_request", "Id periode tidak valid");
+        const out = await withTenant(db, m.ssbId, async (tx): Promise<PlayerAttendance> => {
+          const [pl] = await tx
+            .select({ id: schema.player.id })
+            .from(schema.player)
+            .where(and(eq(schema.player.id, playerId), playersVisibleTo(m)))
+            .limit(1);
+          if (!pl) throw new HttpError(404, "not_found", "Siswa tidak ditemukan");
+          const [period] = periodId
+            ? await tx.select({ id: schema.period.id, name: schema.period.name }).from(schema.period).where(eq(schema.period.id, periodId)).limit(1)
+            : [];
+          if (periodId && !period) throw new HttpError(404, "not_found", "Periode tidak ditemukan");
+          const rows = await tx
+            .select({ sessionId: ts.id, sessionDate: ts.sessionDate, startTime: ts.startTime, status: schema.attendance.status })
+            .from(schema.attendance)
+            .innerJoin(ts, and(eq(ts.ssbId, schema.attendance.ssbId), eq(ts.id, schema.attendance.sessionId)))
+            .where(and(eq(schema.attendance.playerId, playerId), periodId ? eq(ts.periodId, periodId) : undefined))
+            .orderBy(desc(ts.sessionDate), desc(ts.startTime));
+          const t = { hadir: 0, izin: 0, sakit: 0, alpa: 0 };
+          for (const r of rows) t[r.status]++;
+          return {
+            period: period ?? null,
+            ...t,
+            recorded: rows.length,
+            percent: rows.length ? Math.round((t.hadir / rows.length) * 1000) / 10 : null,
+            recent: rows.slice(0, 8).map((r) => ({
+              sessionId: r.sessionId,
+              sessionDate: r.sessionDate,
+              startTime: r.startTime ? r.startTime.slice(0, 5) : null,
+              status: r.status,
+            })),
+          };
         });
         return c.json(out);
       })

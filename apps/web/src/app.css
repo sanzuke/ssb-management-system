@@ -522,56 +522,6 @@ a {
   gap: 2px;
   flex: 1 1 10rem;
 }
-
-.kartu {
-  max-width: 20rem;
-  margin: 12px 0;
-  padding: 16px;
-  border-radius: 12px;
-  background: #fff;
-  border: 2px solid var(--rumput, #1b4d36);
-  display: grid;
-  gap: 10px;
-}
-.kartu header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-}
-.kartu-ssb {
-  font-weight: 700;
-  color: var(--rumput, #1b4d36);
-}
-.kartu-status {
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: #dfe5d8;
-}
-.kartu-status[data-status="aktif"] {
-  background: var(--rumput, #1b4d36);
-  color: #fff;
-}
-.kartu-nama {
-  font-family: var(--font-judul, inherit);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.2;
-}
-.kartu-data {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 12px;
-  margin: 0;
-}
-.kartu-data dt {
-  color: var(--redup);
-}
-.kartu-data dd {
-  margin: 0;
-  font-weight: 700;
-}
 .qr {
   width: 100%;
   max-width: 15rem;
@@ -584,9 +534,6 @@ a {
   .tautan-bawah,
   .petunjuk {
     display: none !important;
-  }
-  .kartu {
-    border-color: #000;
   }
 }
 
@@ -1338,98 +1285,6 @@ a {
   justify-self: start;
   background: #c9ecd6;
 }
-.kartu {
-  max-width: 26rem;
-  margin: 12px auto;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--garis);
-  border-radius: 16px;
-  gap: 0;
-}
-.kartu header {
-  align-items: center;
-  padding: 14px 16px;
-  background: var(--rumput);
-  color: var(--kapur);
-}
-.kartu header > div {
-  display: grid;
-  gap: 2px;
-}
-.kartu-ssb {
-  color: var(--kuning);
-  font-family: var(--judul);
-  font-size: 1.15rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
-.kartu-sub {
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.kartu-no {
-  justify-items: end;
-  text-align: right;
-}
-.kartu-no strong {
-  color: var(--kuning);
-  font-variant-numeric: tabular-nums;
-}
-.kartu-no .kartu-status {
-  padding: 0;
-  background: transparent;
-  color: var(--kapur);
-  font-size: 0.85rem;
-}
-.kartu-badan {
-  display: grid;
-  gap: 16px;
-  padding: 16px;
-}
-.kartu-profil {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.kartu-qr {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 16px;
-  border-radius: 16px;
-  background: #edf1e7;
-  text-align: center;
-}
-.kartu-qr p {
-  margin: 0;
-  color: var(--redup);
-  font-size: 0.9rem;
-}
-.kartu-qr .kartu-kode {
-  color: var(--tinta);
-}
-.kartu .qr {
-  border: 0;
-  border-radius: 8px;
-}
-.kartu-aksi {
-  display: grid;
-  gap: 10px;
-  max-width: 26rem;
-  margin: 16px auto;
-}
-.kartu-aksi .tombol {
-  border-radius: 8px;
-}
-@media print {
-  .kartu-aksi {
-    display: none !important;
-  }
-}
 
 /* ---- Presensi (desain Stitch "Garuda Muda Dossier") ---- */
 .rekap-absen {
@@ -1564,4 +1419,253 @@ a {
   border: 1px solid var(--garis, #c9d1c4);
   border-radius: 6px;
   background: #fff;
+}
+
+/* ---- Kartu pemain (ID card, rasio kartu CR80). Ukuran huruf memakai cqw agar tampilan layar dan cetak sama. ---- */
+.idc-wrap {
+  container-type: inline-size;
+  max-width: 40rem;
+  margin: 12px auto;
+}
+.idc {
+  --emas: #c9a24f;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 85.6 / 54;
+  padding: 3.4cqw 4.2cqw 2.4cqw;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 1.6cqw;
+  overflow: hidden;
+  border-radius: 4cqw;
+  color: #fff;
+  background:
+    linear-gradient(135deg, rgba(201, 162, 79, 0.16) 0 8%, transparent 8% 100%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 2cqw, transparent 2cqw 4cqw),
+    linear-gradient(120deg, #2b2b2b 0%, #0d0d0d 55%, #000 100%);
+  border: 1px solid var(--emas);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.idc-kop {
+  display: flex;
+  align-items: center;
+  gap: 2.4cqw;
+}
+.idc-kop > div {
+  display: grid;
+  gap: 0.3cqw;
+  min-width: 0;
+}
+.idc-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 8cqw;
+  height: 8cqw;
+  padding: 0.8cqw;
+  border-radius: 1.8cqw;
+  background: #fff;
+}
+.idc-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.idc-ssb {
+  font-family: var(--judul);
+  font-size: 3.7cqw;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: var(--emas);
+}
+.idc-jenis {
+  font-size: 2.1cqw;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.idc-alamat {
+  font-size: 1.7cqw;
+  opacity: 0.8;
+}
+.idc-badan {
+  display: grid;
+  grid-template-columns: 19cqw 1fr 19cqw;
+  gap: 3cqw;
+  align-items: center;
+  min-height: 0;
+}
+.idc .ortu-foto {
+  width: 19cqw;
+  height: 100%;
+  max-height: 100%;
+  border: 0.5cqw solid #fff;
+  border-radius: 2cqw;
+  position: relative;
+  overflow: hidden;
+  font-size: 7cqw;
+  background: #1f1f1f;
+  color: var(--emas);
+}
+.idc .ortu-foto .foto-img {
+  object-position: center top;
+}
+.idc-data {
+  display: grid;
+  gap: 0.6cqw;
+  min-width: 0;
+}
+.idc-label-resmi {
+  font-size: 2cqw;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--emas);
+}
+.idc-nama {
+  font-family: var(--judul);
+  font-size: 4.2cqw;
+  font-weight: 800;
+  line-height: 1.08;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.idc-no {
+  font-size: 2.6cqw;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+.idc-data dl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2cqw 2cqw;
+  margin: 1cqw 0 0;
+}
+.idc-data dt {
+  font-size: 1.6cqw;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--emas);
+}
+.idc-data dd {
+  margin: 0;
+  font-size: 2.5cqw;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.idc-qr {
+  display: grid;
+  justify-items: center;
+  gap: 0.8cqw;
+  padding: 1.6cqw;
+  border-radius: 2.4cqw;
+  background: #fff;
+  color: #5c5c5c;
+}
+.idc-qr .qr {
+  width: 100%;
+  max-width: none;
+  border: 0;
+}
+.idc-qr span {
+  font-size: 1.4cqw;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.idc-kaki {
+  font-size: 1.8cqw;
+  opacity: 0.8;
+}
+.idc-ket {
+  max-width: 40rem;
+  margin: 0 auto 8px;
+}
+.kartu-aksi {
+  display: grid;
+  gap: 10px;
+  max-width: 40rem;
+  margin: 16px auto;
+}
+@media print {
+  .idc-wrap {
+    width: 85.6mm;
+    max-width: none;
+    margin: 0;
+    break-inside: avoid;
+  }
+  .idc {
+    box-shadow: none;
+  }
+  .kartu-aksi,
+  .idc-ket {
+    display: none !important;
+  }
+}
+
+/* ---- Kehadiran latihan di profil pemain ---- */
+.hadir-ringkas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: center;
+  margin: 8px 0 12px;
+}
+.hadir-persen strong {
+  display: block;
+  font-family: var(--judul);
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--rumput);
+}
+.hadir-persen span {
+  color: var(--redup);
+  font-size: 0.9rem;
+}
+.hadir-hitung {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(3.5rem, 1fr));
+  gap: 8px;
+  margin: 0;
+  flex: 1 1 14rem;
+  text-align: center;
+}
+.hadir-hitung > div {
+  padding: 8px 4px;
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+}
+.hadir-hitung dt {
+  color: var(--redup);
+  font-size: 0.8rem;
+}
+.hadir-hitung dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.hadir-riwayat {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hadir-riwayat li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid #e3e8df;
+}
+.hadir-riwayat .status-ortu {
+  padding: 2px 10px;
+  font-size: 0.85rem;
 }

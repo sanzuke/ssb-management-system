@@ -329,12 +329,29 @@ run("jadwal latihan dan absensi", () => {
     expect(ortu.players[0].percent).toBe(50);
     expect(ortu.sessionsHeld).toBe(4);
 
+    // kehadiran satu siswa (kartu profil): hitungan, sesi terbaru lebih dulu, periode, dan batas akses
+    const ali = await json(await call("GET", `/players/${w.a1}/attendance?periodId=${w.period}`, w.admin));
+    expect(ali).toMatchObject({ hadir: 2, izin: 1, sakit: 0, alpa: 1, recorded: 4, percent: 50 });
+    expect(ali.period.name).toBe("Musim");
+    expect(ali.recent.map((r: any) => r.status)).toEqual(["alpa", "izin", "hadir", "hadir"]);
+    expect(ali.recent[0]).toMatchObject({ sessionId: s4, sessionDate: iso(0) });
+    expect(await json(await call("GET", `/players/${w.a3}/attendance`, w.admin))).toMatchObject({ recorded: 0, percent: null, recent: [] });
+    const semua = await json(await call("GET", `/players/${w.a1}/attendance`, w.admin));
+    expect(semua).toMatchObject({ hadir: 3, recorded: 5, percent: 60, period: null });
+    expect((await json(await call("GET", `/players/${w.a1}/attendance`, sessionOf(acc)))).recorded).toBe(5); // orang tua: anaknya
+    expect((await call("GET", `/players/${w.a2}/attendance`, sessionOf(acc))).status).toBe(404); // anak orang lain
+    expect((await call("GET", `/players/${w.b1}/attendance`, w.pelatih.cookie)).status).toBe(404); // KU yang tidak ditugaskan
+    expect((await call("GET", `/players/${w.a1}/attendance`, lain.cookie)).status).toBe(404);
+    expect((await call("GET", `/players/${w.a1}/attendance?periodId=bukan-uuid`, w.admin)).status).toBe(400);
+
     // validasi, isolasi tenant, tanpa login
     expect((await call("GET", "/attendance/summary?periodId=bukan-uuid", w.admin)).status).toBe(400);
     const other = await world("rekapB");
     expect((await call("GET", `/attendance/summary?periodId=${w.period}`, other.admin)).status).toBe(404);
     expect((await json(await call("GET", "/attendance/summary", other.admin))).players.every((p: any) => p.recorded === 0)).toBe(true);
     expect((await call("GET", "/attendance/summary")).status).toBe(401);
+    expect((await call("GET", `/players/${w.a1}/attendance`, other.admin)).status).toBe(404);
+    expect((await call("GET", `/players/${w.a1}/attendance`)).status).toBe(401);
   });
 
   test("portal orang tua: jadwal KU anak sendiri dengan status anak; anak orang lain tertutup", async () => {

@@ -15,12 +15,15 @@ export default function KartuPemain() {
   const [pl, setPl] = createSignal<PlayerDetail | null>(null);
   const [missing, setMissing] = createSignal(false);
   const [error, setError] = createSignal("");
+  const [profil, setProfil] = createSignal<{ name: string; address: string | null; logoV: string | null } | null>(null);
 
   onMount(async () => {
     const m = await getMe().catch(() => null);
     if (!m) return nav("/masuk", { replace: true });
     if (!m.active) return nav("/", { replace: true });
     setMe(m);
+    // Logo dan alamat hanya hiasan kartu; bila gagal dimuat kartu tetap tampil dengan nama SSB.
+    api<{ name: string; address: string | null; logoV: string | null }>("/ssb/profile").then(setProfil, () => {});
     try {
       setPl(await api<PlayerDetail>(`/players/${encodeURIComponent(p.id)}`));
     } catch (e) {
@@ -53,39 +56,56 @@ export default function KartuPemain() {
           {(d) => (
             <>
               <KepalaHalaman chip="Kartu siswa" judul={`Kartu ${d().fullName}`} sub="Tunjukkan kode QR ke pelatih saat tiba di lapangan." />
-              <article class="kartu" aria-label={`Kartu siswa ${d().fullName}`}>
-                <header>
-                  <div>
-                    <span class="kartu-ssb">{me()!.active!.ssbName}</span>
-                    <span class="kartu-sub">Kartu anggota</span>
-                  </div>
-                  <div class="kartu-no">
-                    <strong>{d().memberNo ?? "Belum ada nomor"}</strong>
-                    <span class="kartu-status" data-status={d().status}>
-                      {statusLabel[d().status]}
+              <div class="idc-wrap">
+              <article class="idc" aria-label={`Kartu siswa ${d().fullName}`}>
+                <header class="idc-kop">
+                  <Show when={profil()?.logoV}>
+                    <span class="idc-logo">
+                      <img src={`/api/ssb/logo?v=${profil()!.logoV}`} alt="" />
                     </span>
-                  </div>
-                </header>
-                <div class="kartu-badan">
-                  <div class="kartu-profil">
-                    <FotoPemain id={d().id} nama={d().fullName} photoV={d().photoV} />
-                    <div class="ortu-teks">
-                      <span class="ortu-chip hijau">{d().ageGroup?.name ?? "KU belum ditentukan"}</span>
-                      <div class="kartu-nama">{d().fullName}</div>
-                      <span class="petunjuk">{d().position ? posisiLabel[d().position!] : "Posisi belum ditentukan"}</span>
-                    </div>
-                  </div>
-                  <div class="kartu-qr">
-                    <QrCode value={url()} label={`Kode QR ${d().fullName}, nomor anggota ${d().memberNo ?? "belum ada"}`} />
-                    <p>Tunjukkan kode ini ke pelatih. Kode membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya.</p>
-                    <Show when={d().memberNo}>
-                      <p class="kartu-kode">
-                        Kode unik: <strong>{d().memberNo}</strong>
-                      </p>
+                  </Show>
+                  <div>
+                    <span class="idc-ssb">{profil()?.name || me()!.active!.ssbName}</span>
+                    <span class="idc-jenis">Official player card</span>
+                    <Show when={profil()?.address}>
+                      <span class="idc-alamat">{profil()!.address}</span>
                     </Show>
                   </div>
+                </header>
+                <div class="idc-badan">
+                  <FotoPemain id={d().id} nama={d().fullName} photoV={d().photoV} ukuran="potret" />
+                  <div class="idc-data">
+                    <span class="idc-label-resmi">Kartu pemain resmi</span>
+                    <strong class="idc-nama">{d().fullName}</strong>
+                    <span class="idc-no">{d().memberNo ?? "Belum ada nomor"}</span>
+                    <dl>
+                      <div>
+                        <dt>Kelompok usia</dt>
+                        <dd>{d().ageGroup?.name ?? "-"}</dd>
+                      </div>
+                      <div>
+                        <dt>Posisi</dt>
+                        <dd>{d().position ? posisiLabel[d().position!] : "-"}</dd>
+                      </div>
+                      <div>
+                        <dt>NISN</dt>
+                        <dd>{d().nisn ?? "-"}</dd>
+                      </div>
+                      <div>
+                        <dt>Status</dt>
+                        <dd>{statusLabel[d().status]}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                  <div class="idc-qr">
+                    <QrCode value={url()} label={`Kode QR ${d().fullName}, nomor anggota ${d().memberNo ?? "belum ada"}`} />
+                    <span>Scan untuk verifikasi</span>
+                  </div>
                 </div>
+                <footer class="idc-kaki">{location.host}</footer>
               </article>
+              </div>
+              <p class="petunjuk idc-ket">Tunjukkan kartu ke pelatih saat tiba di lapangan. Kode QR membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya.</p>
               <div class="kartu-aksi">
                 <button class="tombol utama" type="button" onClick={() => window.print()}>
                   Cetak kartu

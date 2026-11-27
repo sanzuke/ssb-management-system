@@ -8,7 +8,6 @@ import '../../core/models_extras.dart';
 import '../../core/repo_extras.dart';
 import '../../core/session.dart';
 import '../../core/format.dart';
-import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
 /// Kartu anggota siswa dengan kode QR; isi QR sama dengan kartu di web (alamat profil siswa).
@@ -34,104 +33,144 @@ class PlayerCardPage extends StatelessWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(16),
             children: [
-              const SizedBox(height: 4),
-              Card(
-                clipBehavior: Clip.antiAlias,
-                elevation: 2,
+              _IdCard(p: p, ssbName: ssbName),
+              const SizedBox(height: 12),
+              Text('Tunjukkan ke pelatih saat tiba di lapangan untuk presensi otomatis.', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(onPressed: () => context.push('/siswa/${p.id}'), icon: const Icon(Icons.person_outline), label: const Text('Lihat profil')),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// ID card landscape (rasio kartu 85,6 x 54): logo dan nama akademi, foto, data siswa, dan QR verifikasi.
+/// Semua ukuran mengikuti lebar kartu supaya tampil sama di layar kecil maupun besar.
+class _IdCard extends StatelessWidget {
+  const _IdCard({required this.p, required this.ssbName});
+
+  final PlayerCard p;
+  final String ssbName;
+
+  static const _emas = Color(0xFFC9A24F);
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<SessionController>().api;
+    return AspectRatio(
+      aspectRatio: 85.6 / 54,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final k = box.maxWidth / 640;
+          TextStyle t(double size, {FontWeight w = FontWeight.w800, Color c = Colors.white, double ls = 0}) =>
+              TextStyle(fontSize: size * k, fontWeight: w, color: c, letterSpacing: ls * k, height: 1.1);
+          Widget field(String label, String value) => Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label.toUpperCase(), style: t(10, c: _emas, ls: 1.4)),
+                    SizedBox(height: 2 * k),
+                    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: t(16)),
+                  ],
+                ),
+              );
+          return Container(
+            padding: EdgeInsets.fromLTRB(26 * k, 22 * k, 26 * k, 14 * k),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24 * k),
+              border: Border.all(color: _emas, width: 1),
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2B2B2B), Color(0xFF0D0D0D), Colors.black]),
+            ),
+            child: Column(
+              children: [
+                Row(
                   children: [
                     Container(
-                      color: Brand.rumput,
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        children: [
-                          const CircleAvatar(radius: 22, backgroundColor: Brand.kuning, child: Icon(Icons.shield_outlined, color: Brand.tinta)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(ssbName.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.kuning, fontWeight: FontWeight.w800, fontSize: 17)),
-                                Text('KARTU ANGGOTA RESMI', style: TextStyle(color: Brand.kapur.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.6)),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(p.memberNo ?? 'Belum ada nomor', style: const TextStyle(color: Brand.kuning, fontWeight: FontWeight.w800)),
-                              Row(mainAxisSize: MainAxisSize.min, children: [
-                                const Icon(Icons.circle, size: 8, color: Brand.kuning),
-                                const SizedBox(width: 4),
-                                Text(p.statusLabel, style: TextStyle(color: Brand.kapur.withValues(alpha: 0.9), fontSize: 12)),
-                              ]),
-                            ],
-                          ),
-                        ],
-                      ),
+                      width: 50 * k,
+                      height: 50 * k,
+                      padding: EdgeInsets.all(5 * k),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(11 * k)),
+                      child: Image.asset('assets/branding/logo.png', fit: BoxFit.contain, semanticLabel: 'Logo akademi'),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.all(16),
+                    SizedBox(width: 14 * k),
+                    Expanded(
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              PlayerAvatar(id: p.id, name: p.fullName, photoV: p.photoV, radius: 36),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Chip(label: Text(p.ageGroup == null ? 'KU belum ditentukan' : kuShort(p.ageGroup!.name)), visualDensity: VisualDensity.compact),
-                                    Text(p.fullName, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                                    Text(p.positionLabel, style: TextStyle(color: scheme.outline)),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: BorderRadius.circular(Space.radius)),
-                            child: Column(
-                              children: [
-                                Semantics(
-                                  label: 'Kode QR ${p.fullName}, nomor anggota ${p.memberNo ?? 'belum ada'}',
-                                  child: Container(
-                                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(Space.radius)),
-                                    padding: const EdgeInsets.all(12),
-                                    child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id), size: 220, backgroundColor: Colors.white, errorCorrectionLevel: QrErrorCorrectLevel.M),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Text('Tunjukkan ke pelatih saat tiba di lapangan untuk presensi otomatis.', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
-                                if (p.memberNo != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Icon(Icons.qr_code_2, size: 18, color: scheme.outline),
-                                        const SizedBox(width: 6),
-                                        Text('KODE UNIK: ', style: TextStyle(color: scheme.outline, fontWeight: FontWeight.w700, fontSize: 13)),
-                                        Text(p.memberNo!, style: const TextStyle(fontWeight: FontWeight.w800)),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
+                          Text(ssbName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: t(23, c: _emas)),
+                          SizedBox(height: 3 * k),
+                          Text('OFFICIAL PLAYER CARD', style: t(12, ls: 2.6)),
                         ],
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(onPressed: () => context.push('/siswa/${p.id}'), icon: const Icon(Icons.person_outline), label: const Text('Lihat profil')),
-            ],
+                SizedBox(height: 10 * k),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AspectRatio(
+                        aspectRatio: 0.78,
+                        child: Container(
+                          decoration: BoxDecoration(color: const Color(0xFF1F1F1F), borderRadius: BorderRadius.circular(12 * k), border: Border.all(color: Colors.white, width: 3 * k)),
+                          clipBehavior: Clip.antiAlias,
+                          alignment: Alignment.center,
+                          child: p.photoV == null
+                              ? Text(initials(p.fullName), style: t(40, c: _emas))
+                              : Image.network(
+                                  '$apiUrl/players/${p.id}/photo?v=${p.photoV}',
+                                  headers: api.authHeaders,
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  errorBuilder: (_, _, _) => Text(initials(p.fullName), style: t(40, c: _emas)),
+                                ),
+                        ),
+                      ),
+                      SizedBox(width: 18 * k),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('KARTU PEMAIN RESMI', style: t(11, c: _emas, ls: 1.4)),
+                            SizedBox(height: 3 * k),
+                            Text(p.fullName.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: t(26)),
+                            SizedBox(height: 4 * k),
+                            Text(p.memberNo ?? 'Belum ada nomor', style: t(15, w: FontWeight.w700, ls: 0.6)),
+                            SizedBox(height: 10 * k),
+                            Row(children: [field('Kelompok usia', p.ageGroup == null ? '-' : kuShort(p.ageGroup!.name)), field('Posisi', p.positionLabel == 'Posisi belum ditentukan' ? '-' : p.positionLabel)]),
+                            SizedBox(height: 8 * k),
+                            Row(children: [field('NISN', p.nisn ?? '-'), field('Status', p.statusLabel)]),
+                          ],
+                        ),
+                      ),
+                      SizedBox(width: 14 * k),
+                      Semantics(
+                        label: 'Kode QR ${p.fullName}, nomor anggota ${p.memberNo ?? 'belum ada'}',
+                        child: Container(
+                          width: 112 * k,
+                          padding: EdgeInsets.all(8 * k),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14 * k)),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Expanded(child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id), backgroundColor: Colors.white, padding: EdgeInsets.zero, errorCorrectionLevel: QrErrorCorrectLevel.M)),
+                              SizedBox(height: 4 * k),
+                              Text('SCAN UNTUK VERIFIKASI', textAlign: TextAlign.center, style: t(8, c: const Color(0xFF5C5C5C), ls: 0.8)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
       ),

@@ -399,10 +399,16 @@ run("penilaian pemain (skala 1-10)", () => {
     expect((await json(await call("GET", "/ssb/profile", w.admin))).logoV).toBeNull();
     const up = await unggah(w.admin, png);
     expect(up.status).toBe(200);
-    expect((await json(await call("GET", "/ssb/profile", w.admin))).logoV).toBe((await json(up)).logoV);
+    const logoV = (await json(up)).logoV;
+    expect((await json(await call("GET", "/ssb/profile", w.admin))).logoV).toBe(logoV);
     const logo = await call("GET", "/ssb/logo", w.admin);
     expect(logo.status).toBe(200);
     expect(logo.headers.get("content-type")).toBe("image/png");
+    // Orang tua ikut membaca logo dan profil SSB (tampil di kartu siswa anaknya).
+    expect((await call("GET", "/ssb/logo", ortu.cookie)).status).toBe(200);
+    const profil = await json(await call("GET", "/ssb/profile", ortu.cookie));
+    expect(profil.name).toContain("S rapor");
+    expect(profil.logoV).toBe(logoV);
     expect((await (await pratinjau(w.ali, ortu.cookie)).text())).toContain('<img class="logo" src="data:image/png;base64,');
     expect((await call("DELETE", "/ssb/logo", w.admin)).status).toBe(204);
     expect((await call("GET", "/ssb/logo", w.admin)).status).toBe(404);

@@ -49,9 +49,16 @@ export function masterRoutes(db: Db, opts: { uploadDir: string }) {
   return (
     new Hono<AppEnv>()
       // ---- Logo SSB (tampil di kop rapor). Berkas hanya bisa dibaca lewat endpoint ini, dengan login. ----
-      .get("/ssb/profile", read, async (c) => {
-        const [row] = await withTenant(db, ssbOf(c), (tx) => tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1));
-        return c.json({ logoV: photoVersion(row?.key ?? null) });
+      // Dibaca semua anggota (termasuk orang tua) karena tampil di kartu siswa.
+      .get("/ssb/profile", requirePermission("player.read"), async (c) => {
+        const [row] = await withTenant(db, ssbOf(c), (tx) =>
+          tx.select({ name: schema.ssb.name, city: schema.ssb.city, province: schema.ssb.province, key: schema.ssb.logoKey }).from(schema.ssb).limit(1),
+        );
+        return c.json({
+          name: row?.name ?? "",
+          address: [row?.city, row?.province].filter(Boolean).join(", ") || null,
+          logoV: photoVersion(row?.key ?? null),
+        });
       })
       .put(
         "/ssb/logo",
@@ -82,7 +89,7 @@ export function masterRoutes(db: Db, opts: { uploadDir: string }) {
           return c.json({ logoV: photoVersion(key) });
         },
       )
-      .get("/ssb/logo", read, async (c) => {
+      .get("/ssb/logo", requirePermission("player.read"), async (c) => {
         const [row] = await withTenant(db, ssbOf(c), (tx) => tx.select({ key: schema.ssb.logoKey }).from(schema.ssb).limit(1));
         const bytes = row?.key ? await logos.get(row.key) : null;
         if (!row?.key || !bytes) throw notFound("Logo");

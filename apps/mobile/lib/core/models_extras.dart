@@ -367,7 +367,7 @@ class SessionAbsenceRequest {
 
 /// Data kartu siswa dari `GET /players/:id`.
 class PlayerCard {
-  PlayerCard({required this.id, required this.fullName, required this.memberNo, required this.status, required this.position, required this.ageGroup, required this.photoV});
+  PlayerCard({required this.id, required this.fullName, required this.memberNo, required this.status, required this.position, required this.ageGroup, required this.photoV, this.nisn});
 
   factory PlayerCard.fromJson(Map<String, dynamic> j) => PlayerCard(
         id: j['id'] as String,
@@ -377,11 +377,13 @@ class PlayerCard {
         position: j['position'] as String?,
         ageGroup: NamedRef.from(j['ageGroup']),
         photoV: j['photoV'] as String?,
+        nisn: j['nisn'] as String?,
       );
 
   final String id;
   final String fullName;
   final String? memberNo;
+  final String? nisn;
   final String status;
   final String? position;
   final NamedRef? ageGroup;

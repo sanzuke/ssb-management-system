@@ -559,6 +559,21 @@ export type AttendanceSummary = {
   players: AttendanceSummaryRow[];
 };
 
+/** Kehadiran satu siswa (kartu di profil): hitungan per status, persentase, dan beberapa sesi terakhir yang tercatat. */
+export type PlayerAttendance = {
+  period: { id: string; name: string } | null;
+  hadir: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  /** hadir + izin + sakit + alpa. */
+  recorded: number;
+  /** hadir / recorded * 100, satu desimal; null bila belum ada catatan. */
+  percent: number | null;
+  /** Sesi terbaru lebih dulu, paling banyak 8. */
+  recent: { sessionId: string; sessionDate: string; startTime: string | null; status: AttendanceStatus }[];
+};
+
 export type GuardianSession = {
   sessionId: string;
   sessionDate: string;
