@@ -11,11 +11,11 @@ const roles = userRoleSchema.options;
 const env = { NODE_ENV: "test" as const, ALLOWED_ORIGINS: "http://localhost:3001", WEB_URL: "http://web.test", SESSION_SECRET: "x".repeat(40) };
 
 describe("matriks izin (tanpa database)", () => {
-  test("setiap izin punya paling sedikit satu role, dan admin SSB memegang semuanya kecuali ajuan izin yang khusus orang tua", () => {
+  test("setiap izin punya paling sedikit satu role, dan admin SSB memegang semuanya kecuali izin yang khusus orang tua atau pemandu bakat", () => {
     for (const p of Object.keys(permissions) as Permission[]) {
       expect(permissions[p].roles.length).toBeGreaterThan(0);
-      // Admin tidak punya anak, jadi `absence.request` sengaja hanya untuk orang tua.
-      expect(can("admin_ssb", p)).toBe(p !== "absence.request");
+      // Admin tidak punya anak dan bukan pemandu bakat: izin khusus orang tua dan pemandu sengaja tidak dipegangnya.
+      expect(can("admin_ssb", p)).toBe(!["absence.request", "talent.consent", "talent.interest"].includes(p));
     }
   });
 
@@ -44,6 +44,8 @@ describe("matriks izin (tanpa database)", () => {
       "POST /auth/reset-password/:token",
       "GET /invitations/:token",
       "POST /invitations/:token/accept",
+      // Pemandu bakat mendaftar sendiri (dibatasi laju); akunnya menunggu persetujuan admin.
+      "POST /public/scouts/register",
       // Landing page: tanpa sesi; hanya konten terbit dan pendaftaran trial (dibatasi laju dan kolom jebakan).
       "GET /public/site/:slug",
       "POST /public/site/:slug/trial",
@@ -118,6 +120,19 @@ run("matriks izin per endpoint (database)", () => {
       expect(acc.status).toBe(201);
       cookies[role] = sessionOf(acc);
     }
+    // Pemandu bakat tidak diundang: mendaftar lewat situs, disetujui admin, lalu masuk.
+    const email = `scout-izin-${uid}@uji.test`;
+    const daftar = await app.request("/public/scouts/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ssbSlug: `izin-${uid}`, name: "Scout", email, password: PASS, whatsapp: "081234567890", organization: "Klub Uji" }),
+    });
+    expect(daftar.status).toBe(201);
+    const list = (await (await call("GET", "/scouts", cookies.admin_ssb!)).json()) as { userId: string }[];
+    expect((await call("POST", `/scouts/${list[0]!.userId}/status`, cookies.admin_ssb!, { status: "aktif" })).status).toBe(200);
+    const masuk = await app.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: PASS }) });
+    expect(masuk.status).toBe(200);
+    cookies.scout = sessionOf(masuk);
   });
 
   // Tiap endpoint tenant yang sudah ada, dengan izin yang menjaganya.
@@ -143,6 +158,9 @@ run("matriks izin per endpoint (database)", () => {
     { method: "GET", path: "/trials", perm: "trial.manage" },
     { method: "GET", path: "/posts", perm: "post.write" },
     { method: "GET", path: "/news", perm: "news.read" },
+    { method: "GET", path: "/scouts", perm: "talent.manage" },
+    { method: "GET", path: "/talent", perm: "talent.read" },
+    { method: "GET", path: "/talent/interests", perm: "talent.manage" },
     { method: "GET", path: "/mailboxes", perm: "mailbox.manage" },
   ];
   for (const e of endpoints) {

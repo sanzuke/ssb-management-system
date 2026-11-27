@@ -92,6 +92,9 @@ export default function Masuk() {
           Daftarkan SSB baru
         </A>
       </aside>
+      <p class="petunjuk">
+        Pemandu bakat (scout)? <A href="/daftar-scout">Daftar di sini</A>.
+      </p>
     </AuthShell>
   );
 }

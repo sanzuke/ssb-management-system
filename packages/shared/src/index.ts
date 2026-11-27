@@ -21,7 +21,7 @@ export const playerInputSchema = z.object({
 export type PlayerInput = z.infer<typeof playerInputSchema>;
 
 /** Role pengguna di dalam SSB. */
-export const userRoleSchema = z.enum(["admin_ssb", "pelatih", "korlas", "orang_tua"]);
+export const userRoleSchema = z.enum(["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 /**
@@ -88,6 +88,11 @@ export const permissions = {
   "assignment.manage": { roles: ["admin_ssb"], desc: "Menugaskan pelatih dan korlas ke KU per periode" },
   "report.publish": { roles: ["admin_ssb", "korlas"], desc: "Menerbitkan rapor ke orang tua (wewenang korlas: menunggu keputusan)" },
   "site.manage": { roles: ["admin_ssb"], desc: "Menyunting draf konten landing page akademi dan menerbitkannya" },
+  "talent.read": { roles: ["admin_ssb", "scout"], desc: "Melihat daftar talenta muda (siswa yang disetujui orang tua dan diterbitkan admin) dan statistiknya, tanpa data pribadi keluarga" },
+  "talent.interest": { roles: ["scout"], desc: "Menandai ketertarikan pada talenta muda; admin yang meneruskannya ke orang tua" },
+  "talent.manage": { roles: ["admin_ssb"], desc: "Menerbitkan siswa ke daftar talenta, menyetujui atau menolak pemandu bakat, dan menindaklanjuti ketertarikan" },
+  "talent.consent": { roles: ["orang_tua"], desc: "Memberi atau mencabut persetujuan agar anak tampil di daftar talenta muda (anaknya)" },
+  "talent.status": { roles: ["admin_ssb", "orang_tua"], desc: "Melihat status persetujuan dan penerbitan talenta seorang siswa (orang tua: anaknya)" },
   "news.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"], desc: "Membaca berita akademi di aplikasi (artikel yang sudah terbit)" },
   "post.write": {
     roles: ["admin_ssb", "pelatih", "korlas"],
@@ -120,7 +125,7 @@ export const permissions = {
 export type Permission = keyof typeof permissions;
 export const can = (role: UserRole, p: Permission) => (permissions[p].roles as readonly UserRole[]).includes(role);
 
-const roleOrder: UserRole[] = ["admin_ssb", "pelatih", "korlas", "orang_tua"];
+const roleOrder: UserRole[] = ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"];
 /** Tabel markdown untuk docs/izin.md. */
 export function renderPermissionTable(): string {
   const head = `| Izin | Keterangan | ${roleOrder.join(" | ")} |\n|---|---|${roleOrder.map(() => ":-:").join("|")}|`;
@@ -261,8 +266,13 @@ export const apiErrorSchema = z.object({
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
 
+/** Status akun di SSB: pemandu bakat yang baru mendaftar "menunggu" persetujuan admin. */
+export const memberStatusSchema = z.enum(["menunggu", "aktif", "ditolak"]);
+export type MemberStatus = z.infer<typeof memberStatusSchema>;
+
 export const membershipSchema = z.object({
   ssbId: z.string(),
+  status: memberStatusSchema.default("aktif"),
   userId: z.string(),
   ssbName: z.string(),
   role: userRoleSchema,
@@ -1356,4 +1366,73 @@ export type PlayerDocument = {
   mime: "application/pdf" | "image/jpeg" | "image/png" | "image/webp";
   sizeBytes: number;
   uploadedAt: string;
+};
+
+// ---- Talenta muda dan pemandu bakat (scout) ----
+
+/** Pendaftaran pemandu bakat lewat situs. Akun menunggu persetujuan admin sebelum bisa masuk. */
+export const scoutRegisterSchema = z.object({
+  ssbSlug: slugSchema,
+  name: z.string().trim().min(2, "minimal 2 karakter").max(120, "maksimal 120 karakter"),
+  email: emailSchema,
+  password: passwordSchema,
+  whatsapp: whatsappSchema,
+  organization: z.string().trim().min(2, "minimal 2 karakter").max(120, "maksimal 120 karakter"),
+  licenseNo: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(60, "maksimal 60 karakter").nullable().optional()),
+  reason: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(500, "maksimal 500 karakter").nullable().optional()),
+});
+export type ScoutRegister = z.input<typeof scoutRegisterSchema>;
+
+export const talentConsentSchema = z.object({ consent: z.boolean() });
+export const talentPublishSchema = z.object({ published: z.boolean(), headline: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(200, "maksimal 200 karakter").nullable().optional()) });
+export const scoutInterestInputSchema = z.object({ note: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), z.string().trim().max(300, "maksimal 300 karakter").nullable().optional()) });
+export const interestStatusSchema = z.enum(["baru", "diteruskan", "ditutup"]);
+export type InterestStatus = z.infer<typeof interestStatusSchema>;
+export const interestStatusInputSchema = z.object({ status: interestStatusSchema });
+
+/** Status talenta satu siswa: untuk admin dan orang tua anak itu. */
+export type PlayerTalentStatus = { consent: boolean; consentAt: string | null; published: boolean; publishedAt: string | null; headline: string | null };
+
+/** Kartu di daftar talenta (hanya data yang boleh dilihat pemandu bakat). */
+export type TalentCard = {
+  playerId: string;
+  fullName: string;
+  age: number;
+  position: Position | null;
+  ageGroup: string | null;
+  overall: number | null;
+  headline: string | null;
+  photoV: string | null;
+};
+export type TalentList = { items: TalentCard[]; total: number };
+
+/** Detail talenta: tanpa KK, akta, nama ibu, kontak orang tua, data medis, sekolah, dan alamat. */
+export type TalentDetail = TalentCard & {
+  heightCm: number | null;
+  weightKg: number | null;
+  jerseyNo: number | null;
+  attendance: { percent: number | null; recorded: number };
+  assessments: AssessmentView[];
+  /** Apakah pemandu yang melihat sudah menandai tertarik. */
+  interested: boolean;
+};
+
+export type ScoutRow = {
+  userId: string;
+  name: string;
+  email: string;
+  whatsapp: string | null;
+  status: MemberStatus;
+  organization: string;
+  licenseNo: string | null;
+  reason: string | null;
+  createdAt: string;
+};
+export type InterestRow = {
+  id: string;
+  status: InterestStatus;
+  note: string | null;
+  createdAt: string;
+  scout: { userId: string; name: string; organization: string; whatsapp: string | null };
+  player: { id: string; fullName: string };
 };

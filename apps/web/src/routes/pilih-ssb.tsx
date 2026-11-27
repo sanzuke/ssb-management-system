@@ -29,7 +29,7 @@ export default function PilihSsb() {
       <Title>Pilih SSB · SSB App</Title>
       <Show when={ready()} fallback={<Kerangka />}>
         <h1>Pilih SSB</h1>
-        <p>Akun {me()!.email} tergabung di lebih dari satu SSB. Anda bisa menggantinya kapan saja.</p>
+        <p>Akun {me()!.email} tergabung di SSB berikut. Anda bisa menggantinya kapan saja.</p>
         <Show when={form.error()}>
           <div class="peringatan" role="alert">
             {form.error()}
@@ -42,7 +42,7 @@ export default function PilihSsb() {
                 <button
                   class="tombol pilihan"
                   type="button"
-                  disabled={form.busy()}
+                  disabled={form.busy() || m.status !== "aktif"}
                   onClick={(e) => {
                     chosen = m.ssbId;
                     form.submit(e);
@@ -50,7 +50,10 @@ export default function PilihSsb() {
                 >
                   <span>
                     {m.ssbName}
-                    <small>{roleLabel[m.role]}</small>
+                    <small>
+                      {roleLabel[m.role]}
+                      {m.status === "menunggu" ? " • menunggu persetujuan admin" : m.status === "ditolak" ? " • tidak disetujui" : ""}
+                    </small>
                   </span>
                 </button>
               </li>

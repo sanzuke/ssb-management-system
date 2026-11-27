@@ -13,13 +13,14 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Daftar keanggotaan akun lintas SSB. */
 export async function listMemberships(db: Db, accountId: string): Promise<Membership[]> {
-  return withAccount(db, accountId, (tx) =>
+  const rows = await withAccount(db, accountId, (tx) =>
     tx
-      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, ssbName: schema.ssb.name })
+      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, status: schema.appUser.status, ssbName: schema.ssb.name })
       .from(schema.appUser)
       .innerJoin(schema.ssb, eq(schema.ssb.id, schema.appUser.ssbId))
       .where(eq(schema.appUser.accountId, accountId)),
   );
+  return rows.map((r) => ({ ...r, status: r.status as Membership["status"] }));
 }
 
 /** Membuat SSB baru beserta keanggotaan admin untuk akun, dalam satu transaksi. */
@@ -107,7 +108,9 @@ export async function setActive(db: Db, sessionHash: string, active: { ssbId: st
 
 /** SSB yang dipilih otomatis setelah login: yang cocok dengan kode SSB, atau satu-satunya. */
 export function pickActive(memberships: Membership[], slugSsbId?: string) {
-  const m = slugSsbId ? memberships.find((x) => x.ssbId === slugSsbId) : memberships.length === 1 ? memberships[0] : undefined;
+  // Akun yang masih menunggu persetujuan (atau ditolak) tidak bisa menjadi SSB aktif.
+  const usable = memberships.filter((x) => x.status === "aktif");
+  const m = slugSsbId ? usable.find((x) => x.ssbId === slugSsbId) : usable.length === 1 ? usable[0] : undefined;
   return m ? { ssbId: m.ssbId, userId: m.userId } : null;
 }
 

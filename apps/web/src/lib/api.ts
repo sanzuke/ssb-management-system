@@ -77,6 +77,7 @@ export const roleLabel: Record<string, string> = {
   pelatih: "Pelatih",
   korlas: "Koordinator kelompok usia",
   orang_tua: "Orang tua",
+  scout: "Pemandu bakat",
 };
 
 /** Pesan untuk kode ?error= dari alur Google. */

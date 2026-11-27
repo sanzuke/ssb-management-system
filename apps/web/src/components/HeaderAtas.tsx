@@ -19,7 +19,7 @@ export default function HeaderAtas(props: { me: Me }) {
   let wadahProfil: HTMLDivElement | undefined;
   let tombolProfil: HTMLButtonElement | undefined;
   const [buka, setBuka] = createSignal(false);
-  const staf = () => !!props.me.active && props.me.active.role !== "orang_tua";
+  const staf = () => ["admin_ssb", "pelatih", "korlas"].includes(props.me.active?.role ?? "");
 
   // Periode berjalan; /periods hanya bisa dibaca staf.
   const [periode] = createResource(

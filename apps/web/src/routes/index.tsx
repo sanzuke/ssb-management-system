@@ -15,6 +15,7 @@ export default function Beranda() {
     const m = await getMe().catch(() => null);
     if (!m) return nav("/masuk", { replace: true });
     if (!m.active && m.memberships.length > 0) return nav("/pilih-ssb", { replace: true });
+    if (m.active?.role === "scout") return nav("/talenta", { replace: true });
     setMe(m);
   });
 

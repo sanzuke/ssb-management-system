@@ -42,7 +42,7 @@ const I = schema.assessmentIndicator;
 const S = schema.assessmentScore;
 
 /** Menyusun tampilan penilaian: skor per indikator, rata-rata per aspek, dan rata-rata keseluruhan. */
-async function views(tx: Tx, where: ReturnType<typeof and>, publishedOnly: boolean): Promise<AssessmentView[]> {
+export async function views(tx: Tx, where: ReturnType<typeof and>, publishedOnly: boolean): Promise<AssessmentView[]> {
   const rows = await tx
     .select({
       id: A.id,

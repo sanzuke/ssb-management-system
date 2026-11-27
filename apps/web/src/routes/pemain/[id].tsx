@@ -4,6 +4,7 @@ import { Title } from "@solidjs/meta";
 import KartuProfil from "~/components/KartuProfil";
 import BerkasSiswa from "~/components/BerkasSiswa";
 import FotoIbu from "~/components/FotoIbu";
+import TalentaSiswa from "~/components/TalentaSiswa";
 import CederaPemain from "~/components/CederaPemain";
 import LencanaPemain from "~/components/LencanaPemain";
 import PosisiPemain from "~/components/PosisiPemain";
@@ -358,6 +359,7 @@ export default function DetailPemain() {
 
                   <Show when={["admin_ssb", "orang_tua"].includes(me()!.active!.role)}>
                     <BerkasSiswa playerId={pl()!.id} />
+                    <TalentaSiswa playerId={pl()!.id} peran={me()!.active!.role as "admin_ssb" | "orang_tua"} />
                     <FotoIbu playerId={pl()!.id} versi={pl()!.motherPhotoV} nama={pl()!.motherName} onUbah={(v) => setPl({ ...pl()!, motherPhotoV: v })} />
                   </Show>
 

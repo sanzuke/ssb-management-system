@@ -6,7 +6,7 @@ import DialogKeluar from "./DialogKeluar";
 import HeaderAtas from "./HeaderAtas";
 
 /** Halaman tanpa menu: masuk, daftar, pilih SSB, undangan, dan lupa atau reset kata sandi. */
-const TANPA_MENU = ["/masuk", "/daftar", "/pilih-ssb", "/lupa-sandi"];
+const TANPA_MENU = ["/masuk", "/daftar", "/daftar-scout", "/pilih-ssb", "/lupa-sandi"];
 
 /**
  * Tata letak bersama: menu dirender di sini, bukan di tiap halaman, sehingga tetap ada saat

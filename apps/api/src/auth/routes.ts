@@ -97,7 +97,10 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
       // Login untuk klien non-browser: token dikembalikan di body dan tidak ada cookie yang diset.
       .post("/token", zv("json", loginSchema), async (c) => {
         const { acc, memberships, active } = await verifyLogin(c, c.req.valid("json"));
-        return c.json(await tokenBody(acc.id, memberships, active));
+        // Aplikasi mobile belum punya tampilan pemandu bakat (web saja); keanggotaan scout tidak dikirim ke sana.
+        const mobile = memberships.filter((m) => m.role !== "scout");
+        const pakai = active && mobile.some((m) => m.userId === active.userId) ? active : pickActive(mobile);
+        return c.json(await tokenBody(acc.id, mobile, pakai));
       })
 
       // Menukar kode sekali pakai dari login Google di aplikasi mobile (ssbapp://auth?code=...) dengan token sesi.
@@ -167,6 +170,7 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
         const { ssbId } = c.req.valid("json");
         const m = (await listMemberships(db, a.accountId)).find((x) => x.ssbId === ssbId);
         if (!m) throw new HttpError(403, "not_a_member", "Anda bukan anggota SSB tersebut");
+        if (m.status !== "aktif") throw new HttpError(403, "member_pending", m.status === "menunggu" ? "Akun Anda masih menunggu persetujuan admin SSB" : "Akun Anda tidak disetujui oleh admin SSB");
         await setActive(db, a.sessionHash, { ssbId: m.ssbId, userId: m.userId });
         return c.json({ ok: true, active: m });
       })

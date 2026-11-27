@@ -37,6 +37,7 @@ export default function AppBar(props: { me: Me }) {
   const staf = () => ["admin_ssb", "pelatih", "korlas"].includes(role() ?? "");
   const admin = () => role() === "admin_ssb";
   const ortu = () => role() === "orang_tua";
+  const scout = () => role() === "scout";
 
   /**
    * Menu menurut peran. Grup yang hanya punya satu butir diratakan jadi tautan biasa, jadi peran dengan menu
@@ -47,6 +48,8 @@ export default function AppBar(props: { me: Me }) {
       const ada = butir.filter((b): b is Butir => b !== false);
       return ada.length > 1 ? [{ grup: nama, ikon, butir: ada }] : ada;
     };
+    // Pemandu bakat hanya melihat talenta muda dan akunnya sendiri.
+    if (scout()) return [{ href: "/talenta", label: "Talenta muda", ikon: "pemain" }, { href: "/akun", label: "Akun", ikon: "akun" }];
     return [
       { href: "/", label: "Beranda", ikon: "beranda", end: true },
       ...grup("Akademik", "pemain", [
@@ -77,6 +80,8 @@ export default function AppBar(props: { me: Me }) {
       ]),
       ...grup("Pengelolaan", "master", [
         admin() && { href: "/anggota", label: "Anggota", ikon: "profil" },
+        admin() && { href: "/talenta", label: "Talenta muda", ikon: "pemain" },
+        admin() && { href: "/scout", label: "Pemandu bakat", ikon: "profil" },
         staf() && { href: "/master", label: "Data master", ikon: "master" },
       ]),
       { href: "/akun", label: "Akun", ikon: "akun" },

@@ -29,7 +29,7 @@ import {
  */
 export const appRole = pgRole("ssb_app").existing();
 
-export const userRole = pgEnum("user_role", ["admin_ssb", "pelatih", "korlas", "orang_tua"]);
+export const userRole = pgEnum("user_role", ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"]);
 export const playerStatus = pgEnum("player_status", ["aktif", "cuti", "keluar"]);
 export const playerPosition = pgEnum("player_position", ["GK", "DF", "MF", "FW"]);
 export const assessmentAspect = pgEnum("assessment_aspect", ["technical", "physical", "tactical", "mental", "movement", "game_intelligence"]);
@@ -119,9 +119,12 @@ export const appUser = pgTable(
     name: text("name").notNull(),
     whatsapp: text("whatsapp"),
     role: userRole("role").notNull(),
+    /** Persetujuan akun: "menunggu" (pemandu bakat yang baru mendaftar), "aktif", atau "ditolak". Akun lama dan undangan langsung aktif. */
+    status: text("status").notNull().default("aktif"),
     createdAt: createdAt(),
   },
   (t) => [
+    check("app_user_status", sql`${t.status} in ('menunggu', 'aktif', 'ditolak')`),
     unique("app_user_ssb_account").on(t.ssbId, t.accountId),
     unique("app_user_ssb_id").on(t.ssbId, t.id),
     tenantPolicy("app_user"),
@@ -1354,5 +1357,73 @@ export const playerMarketValue = pgTable(
     check("player_market_value_category", sql`${t.category} is null or ${t.category} in ('Sangat Rendah', 'Rendah', 'Baik', 'Sangat Baik', 'Elit')`),
     check("player_market_value_coverage", sql`${t.coverage} between 0 and 100`),
     tenantPolicy("player_market_value"),
+  ],
+).enableRLS();
+
+/** Profil pemandu bakat (scout) yang mendaftar lewat situs; dibaca admin saat menyetujui. */
+export const scoutProfile = pgTable(
+  "scout_profile",
+  {
+    ssbId: ssbId(),
+    userId: uuid("user_id").notNull(),
+    organization: text("organization").notNull(),
+    licenseNo: text("license_no"),
+    reason: text("reason"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ssbId, t.userId] }),
+    foreignKey({ columns: [t.ssbId, t.userId], foreignColumns: [appUser.ssbId, appUser.id], name: "scout_profile_user_fk" }).onDelete("cascade"),
+    check("scout_profile_org", sql`char_length(${t.organization}) between 2 and 120`),
+    tenantPolicy("scout_profile"),
+  ],
+).enableRLS();
+
+/**
+ * Daftar talenta muda. Siswa tampil ke pemandu bakat hanya bila orang tua sudah setuju (consent_at) DAN admin menerbitkannya (published_at).
+ * Orang tua mencabut persetujuan: keduanya dikosongkan, jadi siswa langsung hilang dari daftar.
+ */
+export const playerTalent = pgTable(
+  "player_talent",
+  {
+    ssbId: ssbId(),
+    playerId: uuid("player_id").notNull(),
+    consentAt: timestamp("consent_at", { withTimezone: true }),
+    consentBy: uuid("consent_by"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    publishedBy: uuid("published_by"),
+    headline: text("headline"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.ssbId, t.playerId] }),
+    foreignKey({ columns: [t.ssbId, t.playerId], foreignColumns: [player.ssbId, player.id], name: "player_talent_player_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.ssbId, t.consentBy], foreignColumns: [appUser.ssbId, appUser.id], name: "player_talent_consent_by_fk" }).onDelete("set null"),
+    foreignKey({ columns: [t.ssbId, t.publishedBy], foreignColumns: [appUser.ssbId, appUser.id], name: "player_talent_published_by_fk" }).onDelete("set null"),
+    check("player_talent_published_needs_consent", sql`${t.publishedAt} is null or ${t.consentAt} is not null`),
+    check("player_talent_headline", sql`${t.headline} is null or char_length(${t.headline}) <= 200`),
+    tenantPolicy("player_talent"),
+  ],
+).enableRLS();
+
+/** Ketertarikan pemandu bakat pada seorang siswa; admin yang meneruskannya ke orang tua. Pemandu tidak menghubungi orang tua langsung. */
+export const scoutInterest = pgTable(
+  "scout_interest",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    ssbId: ssbId(),
+    scoutUserId: uuid("scout_user_id").notNull(),
+    playerId: uuid("player_id").notNull(),
+    note: text("note"),
+    status: text("status").notNull().default("baru"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("scout_interest_once").on(t.ssbId, t.scoutUserId, t.playerId),
+    foreignKey({ columns: [t.ssbId, t.scoutUserId], foreignColumns: [appUser.ssbId, appUser.id], name: "scout_interest_scout_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.ssbId, t.playerId], foreignColumns: [player.ssbId, player.id], name: "scout_interest_player_fk" }).onDelete("cascade"),
+    check("scout_interest_status", sql`${t.status} in ('baru', 'diteruskan', 'ditutup')`),
+    check("scout_interest_note", sql`${t.note} is null or char_length(${t.note}) <= 300`),
+    tenantPolicy("scout_interest"),
   ],
 ).enableRLS();
