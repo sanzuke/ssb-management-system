@@ -21,11 +21,12 @@ test("halaman data: semua teks di-escape, dokumen belum ada ditandai, tanpa sumb
   expect(html).not.toMatch(/(src|href)=["']https?:/);
 });
 
-test("gambar disisipkan sebagai halaman; PDF hanya ditandai karena digabung terpisah; kosong tampil strip", () => {
+test("gambar berada di dalam tabel; PDF hanya ditandai karena digabung terpisah; kosong tampil strip", () => {
   const html = matchPlayerHtml({ ...base, birthPlace: null, motherName: null, kk: png, akta: { mime: "application/pdf", bytes: new Uint8Array() } }, "SSB", new Date());
   expect(html).toContain('<img src="data:image/png;base64,');
   expect(html.match(/<img /g)?.length).toBe(1);
-  expect(html).toContain("Terlampir (PDF");
+  expect(html).toMatch(/<td><img [^>]*><\/td><td>Dokumen berformat PDF/);
+  expect(html).not.toContain("break-before");
   expect(html).toContain("<td>-</td>");
 });
 

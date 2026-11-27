@@ -26,23 +26,27 @@ table.data { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
 table.data th { width: 38%; text-align: left; font-weight: 600; color: #6b7390; padding: 9px 10px; border: 1px solid #cfd6e6; background: #f4f6fb; }
 table.data td { padding: 9px 10px; border: 1px solid #cfd6e6; font-weight: 700; }
 h2 { font-size: 11pt; margin: 14px 0 6px; }
-ul.lampiran { margin: 0; padding-left: 18px; }
+table.dok { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.dok th { padding: 8px 10px; border: 1px solid #cfd6e6; background: #f4f6fb; color: #6b7390; font-weight: 600; text-align: left; }
+table.dok td { padding: 8px; border: 1px solid #cfd6e6; text-align: center; vertical-align: middle; height: 120mm; }
+table.dok img { max-width: 100%; max-height: 112mm; object-fit: contain; }
 .kosong { color: #b3372a; }
-.hal { break-before: page; text-align: center; }
-.hal h2 { text-align: left; margin-top: 0; }
-.hal img { max-width: 100%; max-height: 235mm; object-fit: contain; border: 1px solid #cfd6e6; }
 .kaki { margin-top: 20px; font-size: 8.5pt; color: #6b7390; }
 `;
 
 const isImage = (d: MatchDocument): d is { mime: string; bytes: Uint8Array } => d !== null && d.mime.startsWith("image/");
 const isPdf = (d: MatchDocument): d is { mime: string; bytes: Uint8Array } => d !== null && d.mime === "application/pdf";
 
-const state = (d: MatchDocument) => (d === null ? `<span class="kosong">Belum diunggah</span>` : isPdf(d) ? "Terlampir (PDF, pada halaman berikutnya)" : "Terlampir (gambar, pada halaman berikutnya)");
+/** Isi sel dokumen: gambar langsung di dalam tabel; PDF tidak bisa ditanam di sel, jadi ditandai dan digabung pada halaman berikutnya. */
+const cell = (title: string, d: MatchDocument) =>
+  isImage(d)
+    ? `<img src="data:${d.mime};base64,${Buffer.from(d.bytes).toString("base64")}" alt="${esc(title)}">`
+    : d === null
+      ? `<span class="kosong">Belum diunggah</span>`
+      : "Dokumen berformat PDF, terlampir pada halaman berikutnya";
 
-/** Halaman data satu siswa, disusul satu halaman per berkas gambar. Berkas PDF digabung terpisah oleh [mergeMatchPdf]. */
+/** Satu halaman data siswa; KK dan akta berupa gambar berada di dalam tabel. Berkas PDF digabung terpisah oleh [mergeMatchPdf]. */
 export function matchPlayerHtml(p: MatchPlayer, ssbName: string, generatedAt: Date): string {
-  const img = (title: string, d: MatchDocument) =>
-    isImage(d) ? `<div class="hal"><h2>${esc(title)} - ${esc(p.fullName)}</h2><img src="data:${d.mime};base64,${Buffer.from(d.bytes).toString("base64")}" alt="${esc(title)}"></div>` : "";
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>${esc(p.fullName)}</title><style>${CSS}</style></head><body>
 <h1>Data siswa untuk pertandingan</h1><p class="ssb">${esc(ssbName)}</p><hr class="garis">
 <table class="data">
@@ -51,10 +55,11 @@ export function matchPlayerHtml(p: MatchPlayer, ssbName: string, generatedAt: Da
 <tr><th>Tanggal lahir</th><td>${esc(tanggal(p.birthDate))}</td></tr>
 <tr><th>Nama ibu kandung</th><td>${p.motherName ? esc(p.motherName) : "-"}</td></tr>
 </table>
-<h2>Dokumen</h2>
-<ul class="lampiran"><li>Kartu Keluarga (KK): ${state(p.kk)}</li><li>Akta Kelahiran: ${state(p.akta)}</li></ul>
+<table class="dok">
+<tr><th>Kartu Keluarga (KK)</th><th>Akta Kelahiran</th></tr>
+<tr><td>${cell("Kartu Keluarga", p.kk)}</td><td>${cell("Akta Kelahiran", p.akta)}</td></tr>
+</table>
 <p class="kaki">Dibuat ${esc(generatedAt.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }))} WIB.</p>
-${img("Kartu Keluarga", p.kk)}${img("Akta Kelahiran", p.akta)}
 </body></html>`;
 }
 
