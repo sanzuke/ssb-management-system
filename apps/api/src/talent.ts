@@ -20,6 +20,9 @@ import { requirePermission, type AppEnv, type Member } from "./auth/middleware";
 import { hashPassword } from "./auth/password";
 import { isUniqueViolation, ssbIdBySlug } from "./auth/service";
 import { views } from "./assessments";
+import type { Logger } from "./logger";
+import type { Mailer } from "./mail";
+import type { Notifier } from "./push";
 import { photoExt, photoMime, photoStore, photoVersion } from "./photo";
 import { clientIp, createRateLimiter } from "./rate-limit";
 import { visibleTo } from "./players";
@@ -58,7 +61,7 @@ const statusOf = (t: typeof T.$inferSelect | undefined): PlayerTalentStatus => (
  * siswa yang disetujui orang tua dan diterbitkan admin: profil dan statistik, tanpa KK, akta, ibu kandung, kontak orang tua,
  * data medis, sekolah, dan alamat. Pemandu tidak menghubungi orang tua; ketertarikannya diteruskan admin.
  */
-export function talentRoutes(db: Db, opts: { uploadDir: string }) {
+export function talentRoutes(db: Db, opts: { uploadDir: string; notifier: Notifier; mailer: Mailer | null; webUrl: string; logger?: Logger | undefined }) {
   const store = photoStore(opts.uploadDir);
   const daftarLimit = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 });
   const member = (c: { get: (k: "auth") => any }) => c.get("auth")!.member as Member;
@@ -74,6 +77,34 @@ export function talentRoutes(db: Db, opts: { uploadDir: string }) {
       .limit(1);
     if (!r) throw notFound("Talenta");
     return r;
+  };
+
+  /** Pemberitahuan ke semua admin SSB aktif: push ke aplikasi dan email (bila SMTP dikonfigurasi). Tidak pernah melempar galat. */
+  const beritahuAdmin = async (ssbId: string, nama: string, organisasi: string) => {
+    try {
+      const admins = await withTenant(db, ssbId, (tx) =>
+        tx
+          .select({ accountId: schema.account.id, email: schema.account.email })
+          .from(schema.appUser)
+          .innerJoin(schema.account, eq(schema.account.id, schema.appUser.accountId))
+          .where(and(eq(schema.appUser.role, "admin_ssb"), eq(schema.appUser.status, "aktif"))),
+      );
+      if (admins.length === 0) return;
+      opts.notifier.toAccounts("scout baru", admins.map((a) => a.accountId), {
+        type: "scout_baru",
+        title: "Pemandu bakat baru mendaftar",
+        body: `${nama} (${organisasi}) menunggu persetujuan`,
+        route: "/scout",
+      });
+      if (opts.mailer) {
+        const text = `Pemandu bakat baru mendaftar dan menunggu persetujuan Anda.\n\nNama: ${nama}\nAsal: ${organisasi}\n\nTinjau dan setujui di: ${opts.webUrl}/scout\n`;
+        for (const a of admins) {
+          await opts.mailer.send({ to: a.email, subject: "Pemandu bakat baru menunggu persetujuan", text }).catch((e) => opts.logger?.log("warn", "scout_email_gagal", { error: e instanceof Error ? e.message : String(e) }));
+        }
+      }
+    } catch (e) {
+      opts.logger?.log("warn", "scout_notifikasi_gagal", { error: e instanceof Error ? e.message : String(e) });
+    }
   };
 
   return (
@@ -102,6 +133,8 @@ export function talentRoutes(db: Db, opts: { uploadDir: string }) {
             .returning({ id: schema.appUser.id });
           await tx.insert(schema.scoutProfile).values({ ssbId, userId: u!.id, organization: b.organization, licenseNo: b.licenseNo ?? null, reason: b.reason ?? null });
         });
+        // Admin diberi tahu lewat push dan email; kegagalannya hanya dicatat dan tidak memengaruhi pendaftaran.
+        await beritahuAdmin(ssbId, b.name, b.organization);
         return c.json({ ok: true, status: "menunggu" }, 201);
       })
 

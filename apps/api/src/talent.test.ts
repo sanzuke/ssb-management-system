@@ -83,6 +83,44 @@ run("talenta muda dan pemandu bakat", () => {
     expect((await json(await loginScout(email))).selected).toBe(false);
   });
 
+  test("admin diberi tahu lewat push dan email saat pemandu baru mendaftar", async () => {
+    const surat: { to: string; subject: string; text: string }[] = [];
+    const push: { ids: string[]; title: string; route: string }[] = [];
+    const janji: Promise<void>[] = [];
+    const appN = createApp(
+      db,
+      { NODE_ENV: "test", ALLOWED_ORIGINS: "http://localhost:3001", WEB_URL: "http://web.test", SESSION_SECRET: "x".repeat(40) },
+      {
+        google: null,
+        mailer: { send: async (m) => void surat.push(m) },
+        pusher: { send: async (ids, msg) => void push.push({ ids, title: msg.title, route: msg.route }) },
+        onLatar: (p) => void janji.push(p),
+      },
+    );
+    const reqN = (path: string, body: unknown, cookie?: string) =>
+      appN.request(path, { method: "POST", headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body) });
+    const reg = await reqN("/auth/register-ssb", { ssbName: `Notif ${uid}`, slug: `n-${uid}`, adminName: "Admin", email: `admin3-${uid}@uji.test`, password: PASS });
+    ssbIds.push(((await reg.json()) as any).ssbId);
+    const me = (await (await appN.request("/auth/me", { headers: { cookie: sessionOf(reg) } })).json()) as any;
+
+    const gagal = await reqN("/public/scouts/register", { ssbSlug: `n-${uid}`, name: "X", email: "bukan-email", password: PASS, whatsapp: "081234567890", organization: "Klub" });
+    expect(gagal.status).toBe(400);
+    await Promise.all(janji);
+    expect([surat.length, push.length]).toEqual([0, 0]); // pendaftaran gagal tidak memberi tahu siapa pun
+
+    const ok = await reqN("/public/scouts/register", { ssbSlug: `n-${uid}`, name: "Budi Scout", email: `scout3-${uid}@uji.test`, password: PASS, whatsapp: "081234567890", organization: "Klub Garuda" });
+    expect(ok.status).toBe(201);
+    await Promise.all(janji);
+    expect(push).toHaveLength(1);
+    expect(push[0]).toMatchObject({ ids: [me.accountId], title: "Pemandu bakat baru mendaftar", route: "/scout" });
+    expect(surat).toHaveLength(1);
+    expect(surat[0]!.to).toBe(`admin3-${uid}@uji.test`);
+    expect(surat[0]!.text).toContain("Budi Scout");
+    expect(surat[0]!.text).toContain("Klub Garuda");
+    expect(surat[0]!.text).toContain("http://web.test/scout");
+    expect(surat[0]!.text).not.toContain(PASS); // kata sandi tidak ikut
+  });
+
   test("siswa tampil hanya bila orang tua setuju dan admin menerbitkan; data pribadi keluarga tidak ikut", async () => {
     const reg = await call("POST", "/auth/register-ssb", undefined, { ssbName: `Talenta2 ${uid}`, slug: `u-${uid}`, adminName: "Admin", email: `admin2-${uid}@uji.test`, password: PASS });
     ssbIds.push((await json(reg)).ssbId);

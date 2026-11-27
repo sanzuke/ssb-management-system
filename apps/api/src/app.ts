@@ -123,7 +123,7 @@ export function createApp(
         }),
       )
       .route("/", mailboxRoutes(deps.mailboxes ?? null))
-      .route("/", talentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
+      .route("/", talentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads", notifier, mailer: deps.mailer ?? null, webUrl, logger }))
       .route("/", newsRoutes(db, { publicApiUrl: env.PUBLIC_API_URL ?? "http://localhost:3000" }))
       .route("/", postRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads", publicApiUrl: env.PUBLIC_API_URL ?? "http://localhost:3000" }))
       .route(

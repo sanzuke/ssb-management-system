@@ -20,6 +20,8 @@ type Props = {
   pattern?: string;
   inputmode?: "text" | "email" | "numeric" | "decimal" | "tel";
   placeholder?: string;
+  /** Kolom terkunci: nilainya tetap dipakai formulir tetapi tidak bisa diubah. */
+  disabled?: boolean;
 };
 
 export default function Field(p: Props) {
@@ -50,6 +52,7 @@ export default function Field(p: Props) {
           pattern={p.pattern}
           inputmode={p.inputmode}
           placeholder={p.placeholder}
+          disabled={p.disabled}
           aria-invalid={p.error ? "true" : undefined}
           aria-describedby={describedBy()}
         />

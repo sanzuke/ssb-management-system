@@ -1,10 +1,11 @@
 import { A, useLocation } from "@solidjs/router";
-import { createEffect, createSignal, For, Show } from "solid-js";
-import { roleLabel, type Me } from "~/lib/api";
+import { createEffect, createResource, createSignal, For, Show } from "solid-js";
+import { api, roleLabel, type Me } from "~/lib/api";
+import type { ScoutRow } from "@ssb/shared";
 import { mintaKeluar } from "./DialogKeluar";
 import Ikon from "./Ikon";
 
-type Butir = { href: string; label: string; ikon: Parameters<typeof Ikon>[0]["nama"]; end?: boolean };
+type Butir = { href: string; label: string; ikon: Parameters<typeof Ikon>[0]["nama"]; end?: boolean; /** Angka penanda (mis. jumlah pendaftar yang menunggu); disembunyikan bila 0. */ jumlah?: number };
 type Grup = { grup: string; ikon: Butir["ikon"]; butir: Butir[] };
 /** Satu baris menu: tautan biasa, atau grup yang punya submenu. */
 type Baris = Butir | Grup;
@@ -38,6 +39,12 @@ export default function AppBar(props: { me: Me }) {
   const admin = () => role() === "admin_ssb";
   const ortu = () => role() === "orang_tua";
   const scout = () => role() === "scout";
+  // Admin melihat jumlah pemandu bakat yang menunggu persetujuan langsung di menu.
+  const [scouts] = createResource(
+    () => (admin() ? props.me.active?.ssbId : null),
+    () => api<ScoutRow[]>("/scouts").catch(() => [] as ScoutRow[]),
+  );
+  const menunggu = () => (scouts() ?? []).filter((x) => x.status === "menunggu").length;
 
   /**
    * Menu menurut peran. Grup yang hanya punya satu butir diratakan jadi tautan biasa, jadi peran dengan menu
@@ -81,7 +88,7 @@ export default function AppBar(props: { me: Me }) {
       ...grup("Pengelolaan", "master", [
         admin() && { href: "/anggota", label: "Anggota", ikon: "profil" },
         admin() && { href: "/talenta", label: "Talenta muda", ikon: "pemain" },
-        admin() && { href: "/scout", label: "Pemandu bakat", ikon: "profil" },
+        admin() && { href: "/scout", label: "Pemandu bakat", ikon: "profil", jumlah: menunggu() },
         staf() && { href: "/master", label: "Data master", ikon: "master" },
       ]),
       { href: "/akun", label: "Akun", ikon: "akun" },
@@ -103,6 +110,11 @@ export default function AppBar(props: { me: Me }) {
     <A class="tombol tipis menu" href={p.b.href} end={p.b.end}>
       <Ikon nama={p.b.ikon} />
       <span>{p.b.label}</span>
+      <Show when={(p.b.jumlah ?? 0) > 0}>
+        <span class="lencana-menu" role="status" aria-label={`${p.b.jumlah} menunggu`}>
+          {p.b.jumlah}
+        </span>
+      </Show>
     </A>
   );
 

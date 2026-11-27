@@ -9,7 +9,9 @@ import { createSubmit } from "~/lib/form";
 /** Pendaftaran pemandu bakat (scout). Akun menunggu persetujuan admin SSB sebelum bisa masuk. */
 export default function DaftarScout() {
   const [params] = useSearchParams();
-  const [ssb, setSsb] = createSignal(typeof params.ssb === "string" ? params.ssb : "");
+  // Kode SSB dari tautan dikunci supaya pendaftar tidak salah memilih SSB; tanpa parameter kolom tetap bisa diisi.
+  const dariTautan = typeof params.ssb === "string" && params.ssb.trim() !== "";
+  const [ssb, setSsb] = createSignal(dariTautan ? (params.ssb as string) : "");
   const [name, setName] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
@@ -60,7 +62,16 @@ export default function DaftarScout() {
           </div>
         </Show>
         <form class="form" onSubmit={form.submit}>
-          <Field id="ssb" label="Kode SSB" required hint="Tanyakan kode SSB kepada akademi (huruf kecil, angka, tanda hubung)." value={ssb()} onInput={setSsb} error={salah("ssb")} />
+          <Field
+            id="ssb"
+            label="Kode SSB"
+            required
+            disabled={dariTautan}
+            hint={dariTautan ? "Terisi otomatis dari tautan pendaftaran." : "Tanyakan kode SSB kepada akademi (huruf kecil, angka, tanda hubung)."}
+            value={ssb()}
+            onInput={setSsb}
+            error={salah("ssb")}
+          />
           <Field id="name" label="Nama lengkap" required minlength={2} maxlength={120} autocomplete="name" value={name()} onInput={setName} error={salah("name")} />
           <Field id="organization" label="Klub, agensi, atau institusi" required minlength={2} maxlength={120} autocomplete="organization" value={organization()} onInput={setOrganization} error={salah("organization")} />
           <Field id="licenseNo" label="Nomor lisensi (jika ada)" maxlength={60} value={licenseNo()} onInput={setLicenseNo} error={salah("licenseNo")} />
