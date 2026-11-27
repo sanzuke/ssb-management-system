@@ -195,6 +195,11 @@ export default function Akun() {
                     <li class="butir">
                       <span class="isi">
                         <strong>{m.ssbName}</strong> <span class="petunjuk">{roleLabel[m.role]}</span>
+                        <Show when={m.ssbSlug}>
+                          <span class="petunjuk">
+                            Kode SSB: <code>{m.ssbSlug}</code>
+                          </span>
+                        </Show>
                       </span>
                       <Show when={me()!.active?.ssbId === m.ssbId} fallback={<span class="petunjuk">&nbsp;</span>}>
                         <span class="status-pil">Sedang dipakai</span>

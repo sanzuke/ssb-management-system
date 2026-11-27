@@ -273,6 +273,8 @@ export type MemberStatus = z.infer<typeof memberStatusSchema>;
 export const membershipSchema = z.object({
   ssbId: z.string(),
   status: memberStatusSchema.default("aktif"),
+  /** Kode SSB (dipakai saat login dan tautan pendaftaran); kosong bila belum terdaftar di direktori. */
+  ssbSlug: z.string().nullable().default(null),
   userId: z.string(),
   ssbName: z.string(),
   role: userRoleSchema,

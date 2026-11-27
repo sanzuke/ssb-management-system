@@ -15,9 +15,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function listMemberships(db: Db, accountId: string): Promise<Membership[]> {
   const rows = await withAccount(db, accountId, (tx) =>
     tx
-      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, status: schema.appUser.status, ssbName: schema.ssb.name })
+      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, status: schema.appUser.status, ssbName: schema.ssb.name, ssbSlug: schema.ssbDirectory.slug })
       .from(schema.appUser)
       .innerJoin(schema.ssb, eq(schema.ssb.id, schema.appUser.ssbId))
+      .leftJoin(schema.ssbDirectory, eq(schema.ssbDirectory.ssbId, schema.appUser.ssbId))
       .where(eq(schema.appUser.accountId, accountId)),
   );
   return rows.map((r) => ({ ...r, status: r.status as Membership["status"] }));

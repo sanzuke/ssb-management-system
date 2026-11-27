@@ -57,6 +57,7 @@ run("talenta muda dan pemandu bakat", () => {
     expect(masuk.status).toBe(200);
     const body = await json(masuk);
     expect([body.selected, body.memberships[0].status, body.memberships[0].role]).toEqual([false, "menunggu", "scout"]);
+    expect(body.memberships[0].ssbSlug).toBe(`t-${uid}`); // kode SSB ikut di keanggotaan
     const cookie = sessionOf(masuk);
     expect((await call("POST", "/auth/select", cookie, { ssbId: body.memberships[0].ssbId })).status).toBe(403);
     expect((await call("GET", "/talent", cookie)).status).toBe(403);
