@@ -8,7 +8,7 @@ import FotoPemain from "~/components/FotoPemain";
 import Memuat from "~/components/Memuat";
 import { linkWa } from "~/lib/wa";
 import { posisiLabel, statusLabel, usia, tanggal, type AgeGroup, type PlayerSummary } from "~/lib/pemain";
-import type { AttendanceSummary, PlayerOverview } from "@ssb/shared";
+import { MATCH_EXPORT_MAX, type AttendanceSummary, type PlayerOverview } from "@ssb/shared";
 
 const PER_HALAMAN = 10;
 const koma = (n: number) => String(n).replace(".", ",");
@@ -58,6 +58,45 @@ export default function DaftarPemain() {
   );
   const info = (id: string) => ringkas()?.find((r) => r.playerId === id);
   const adminSsb = () => role() === "admin_ssb";
+
+  // Pilihan siswa untuk PDF data pertandingan (admin). Bertahan lintas halaman dan filter.
+  const [dipilih, setDipilih] = createSignal<string[]>([]);
+  const [mengunduh, setMengunduh] = createSignal(false);
+  const [galatPdf, setGalatPdf] = createSignal("");
+  const ada = (id: string) => dipilih().includes(id);
+  const pilih = (id: string, on: boolean) => {
+    setGalatPdf("");
+    setDipilih((d) => (on ? (d.includes(id) || d.length >= MATCH_EXPORT_MAX ? d : [...d, id]) : d.filter((x) => x !== id)));
+  };
+  const semuaHalamanDipilih = () => tampil().length > 0 && tampil().every((p) => ada(p.id));
+  const pilihHalaman = (on: boolean) => {
+    setGalatPdf("");
+    const ids = tampil().map((p) => p.id);
+    setDipilih((d) => (on ? [...d, ...ids.filter((id) => !d.includes(id))].slice(0, MATCH_EXPORT_MAX) : d.filter((id) => !ids.includes(id))));
+  };
+  const unduhPertandingan = async () => {
+    setGalatPdf("");
+    setMengunduh(true);
+    try {
+      const res = await fetch("/api/players/match-export", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ playerIds: dipilih() }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error?.message ?? "PDF belum bisa dibuat. Coba lagi.");
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `data-pertandingan-${new Date().toISOString().slice(0, 10)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setGalatPdf(e instanceof Error ? e.message : "Tidak bisa terhubung ke server. Coba lagi.");
+    } finally {
+      setMengunduh(false);
+    }
+  };
 
   // Filter dan paging dikerjakan di sisi klien: API mengembalikan seluruh pemain yang boleh dilihat.
   const disaring = createMemo(() => {
@@ -282,10 +321,35 @@ export default function DaftarPemain() {
                 Menampilkan {disaring().length} siswa
                 <Show when={sedangDisaring()}> dari {ringkasan().total}</Show>
               </p>
+              <Show when={adminSsb()}>
+                <div class="aksi-pilih" role="region" aria-label="Data pertandingan">
+                  <span>
+                    {dipilih().length > 0 ? `${dipilih().length} siswa dipilih (maksimal ${MATCH_EXPORT_MAX})` : "Centang siswa untuk membuat PDF data pertandingan: nama, tempat dan tanggal lahir, ibu kandung, KK, dan akta lahir."}
+                  </span>
+                  <button type="button" class="tombol utama tombol-kecil" disabled={dipilih().length === 0 || mengunduh()} onClick={unduhPertandingan}>
+                    {mengunduh() ? "Menyiapkan PDF…" : "Unduh data pertandingan (PDF)"}
+                  </button>
+                  <Show when={dipilih().length > 0}>
+                    <button type="button" class="tombol tipis tombol-kecil" onClick={() => setDipilih([])}>
+                      Kosongkan pilihan
+                    </button>
+                  </Show>
+                </div>
+                <Show when={galatPdf()}>
+                  <p class="pesan-salah" role="alert">
+                    {galatPdf()}
+                  </p>
+                </Show>
+              </Show>
               <div class="tabel-bungkus">
                 <table class="tabel-pemain">
                   <thead>
                     <tr>
+                      <Show when={adminSsb()}>
+                        <th class="kolom-pilih">
+                          <input type="checkbox" aria-label="Pilih semua siswa di halaman ini" checked={semuaHalamanDipilih()} onChange={(e) => pilihHalaman(e.currentTarget.checked)} />
+                        </th>
+                      </Show>
                       <th>No. induk</th>
                       <th>Profil siswa</th>
                       <th>KU dan posisi</th>
@@ -302,6 +366,11 @@ export default function DaftarPemain() {
                     <For each={tampil()}>
                       {(pl) => (
                         <tr>
+                          <Show when={adminSsb()}>
+                            <td class="kolom-pilih">
+                              <input type="checkbox" aria-label={`Pilih ${pl.fullName}`} checked={ada(pl.id)} onChange={(e) => pilih(pl.id, e.currentTarget.checked)} />
+                            </td>
+                          </Show>
                           <td data-label="No. induk">
                             <span class="kode-induk">{pl.memberNo ?? "–"}</span>
                           </td>

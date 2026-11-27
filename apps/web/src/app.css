@@ -1669,3 +1669,23 @@ a {
   padding: 2px 10px;
   font-size: 0.85rem;
 }
+
+/* ---- Pilih siswa untuk PDF data pertandingan ---- */
+.aksi-pilih {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--garis);
+  border-radius: 8px;
+  background: #f4f6ef;
+}
+.aksi-pilih > span {
+  flex: 1 1 18rem;
+}
+.kolom-pilih {
+  width: 2.5rem;
+  text-align: center;
+}

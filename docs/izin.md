@@ -18,6 +18,7 @@ Endpoint dijaga dengan `requirePermission(<izin>)`. Pembatasan data per baris (p
 | `player.write` | Menambah dan mengubah siswa | ya | - | - | - |
 | `player.photo` | Mengunggah dan menghapus foto siswa (pelatih dan korlas: KU yang ditugaskan; orang tua: anaknya) | ya | ya | ya | ya |
 | `document.read` | Melihat berkas siswa: kartu keluarga, akta kelahiran, NISN, raport (orang tua: anaknya). Data pribadi keluarga, tidak untuk pelatih dan korlas | ya | - | - | ya |
+| `player.export` | Membuat PDF data siswa untuk pendaftaran pertandingan (termasuk KK dan akta kelahiran) | ya | - | - | - |
 | `document.write` | Mengunggah, mengganti, dan menghapus berkas siswa (orang tua: anaknya) | ya | - | - | ya |
 | `attendance.record` | Mencatat absensi latihan | ya | ya | ya | - |
 | `attendance.read` | Melihat absensi (orang tua: anaknya) | ya | ya | ya | ya |

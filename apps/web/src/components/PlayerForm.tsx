@@ -44,6 +44,7 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
   const [heightCm, setHeightCm] = createSignal(teks(i?.heightCm));
   const [weightKg, setWeightKg] = createSignal(teks(i?.weightKg));
   const [guardianName, setGuardianName] = createSignal(i?.guardianName ?? "");
+  const [motherName, setMotherName] = createSignal(i?.motherName ?? "");
   const [guardianWhatsapp, setGuardianWhatsapp] = createSignal(i?.guardianWhatsapp ?? "");
   const [documentStatus, setDocumentStatus] = createSignal<DocumentStatus>(i?.documentStatus ?? "belum");
   const [medicalNote, setMedicalNote] = createSignal(i?.medicalNote ?? "");
@@ -131,6 +132,7 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
       heightCm: angka(heightCm()),
       weightKg: angka(weightKg()),
       guardianName: guardianName().trim() || null,
+      motherName: motherName().trim() || null,
       guardianWhatsapp: guardianWhatsapp().trim() || null,
       documentStatus: documentStatus(),
       medicalNote: medicalNote().trim() || null,
@@ -267,6 +269,16 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
           value={guardianName()}
           onInput={setGuardianName}
           error={form.fields().guardianName}
+        />
+        <Field
+          id="motherName"
+          label="Nama ibu kandung"
+          maxlength={120}
+          autocomplete="off"
+          hint="Dipakai untuk data pendaftaran pertandingan."
+          value={motherName()}
+          onInput={setMotherName}
+          error={form.fields().motherName}
         />
         <Field
           id="guardianWhatsapp"

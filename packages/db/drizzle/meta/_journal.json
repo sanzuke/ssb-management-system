@@ -281,6 +281,13 @@
       "when": 1795762064444,
       "tag": "0039_awalan_nomor_anggota",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795785560740,
+      "tag": "0040_nama_ibu_kandung",
+      "breakpoints": true
     }
   ]
 }

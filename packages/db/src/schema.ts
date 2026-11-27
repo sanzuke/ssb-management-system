@@ -203,6 +203,8 @@ export const player = pgTable(
     ageGroupId: uuid("age_group_id"),
     // Orang tua sebagai kontak (teks), terpisah dari akun orang tua yang dihubungkan lewat `player_guardian`.
     guardianName: text("guardian_name"),
+    /** Nama ibu kandung, untuk data pendaftaran pertandingan. */
+    motherName: text("mother_name"),
     guardianWhatsapp: text("guardian_whatsapp"),
     documentStatus: text("document_status").notNull().default("belum"),
     heightCm: smallint("height_cm"),

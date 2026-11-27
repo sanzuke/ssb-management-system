@@ -52,6 +52,7 @@ export const permissions = {
     roles: ["admin_ssb", "orang_tua"],
     desc: "Melihat berkas siswa: kartu keluarga, akta kelahiran, NISN, raport (orang tua: anaknya). Data pribadi keluarga, tidak untuk pelatih dan korlas",
   },
+  "player.export": { roles: ["admin_ssb"], desc: "Membuat PDF data siswa untuk pendaftaran pertandingan (termasuk KK dan akta kelahiran)" },
   "document.write": { roles: ["admin_ssb", "orang_tua"], desc: "Mengunggah, mengganti, dan menghapus berkas siswa (orang tua: anaknya)" },
   "attendance.record": { roles: ["admin_ssb", "pelatih", "korlas"], desc: "Mencatat absensi latihan" },
   "attendance.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"], desc: "Melihat absensi (orang tua: anaknya)" },
@@ -367,6 +368,7 @@ export const playerFormSchema = z.object({
   ageGroupId: uuidStr.nullable().optional(),
   status: playerStatusSchema.default("aktif"),
   guardianName: optText(120),
+  motherName: optText(120),
   guardianWhatsapp: z.preprocess(
     emptyToNull,
     whatsappSchema
@@ -395,6 +397,10 @@ export type PlayerForm = z.input<typeof playerFormSchema>;
 /** Isi formulir setelah validasi (nilai bawaan terisi, nomor WhatsApp dinormalkan). */
 export type PlayerFormData = z.output<typeof playerFormSchema>;
 
+/** Siswa yang dimasukkan ke PDF data pertandingan; urutan PDF mengikuti urutan ini. */
+export const MATCH_EXPORT_MAX = 40;
+export const matchExportSchema = z.object({ playerIds: z.array(uuidStr).min(1, "pilih minimal satu siswa").max(MATCH_EXPORT_MAX, `maksimal ${MATCH_EXPORT_MAX} siswa sekaligus`) });
+
 export const guardianInputSchema = z.object({ userId: uuidStr, relationship: z.string().trim().max(40).optional() });
 export const assignmentInputSchema = z.object({ userId: uuidStr, ageGroupId: uuidStr, periodId: uuidStr });
 
@@ -415,6 +421,7 @@ export type PlayerExtra = {
   nisn: string | null;
   birthPlace: string | null;
   guardianName: string | null;
+  motherName: string | null;
   guardianWhatsapp: string | null;
   documentStatus: DocumentStatus;
   heightCm: number | null;

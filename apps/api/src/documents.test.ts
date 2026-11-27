@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { eq, like } from "drizzle-orm";
 import { createDb, schema, withTenant } from "@ssb/db";
+import { PDFDocument } from "pdf-lib";
 import { RAPORT_MAX } from "@ssb/shared";
 import { createApp } from "./app";
 import { cleanFileName, sniffDocument } from "./documents";
@@ -198,6 +199,40 @@ run("berkas siswa: API dan batas data per role", () => {
 
     expect((await call("DELETE", `/players/${a.id}/documents/${aktaId}`, ortu.cookie)).status).toBe(204);
   });
+
+  test("PDF data pertandingan: hanya admin, siswa terpilih, dan PDF sungguhan bila Chromium tersedia", async () => {
+    const { admin } = await ssbTunggal();
+    const ku = (await json(await call("POST", "/age-groups", admin, { name: "KU-M", minAge: 9, maxAge: 12 }))).id;
+    const a = await json(await call("POST", "/players", admin, { fullName: "Ali Pertandingan", birthDate: "2016-04-05", birthPlace: "Bandung", motherName: "Siti Aminah", ageGroupId: ku }));
+    const b = await json(await call("POST", "/players", admin, { fullName: "Bima Pertandingan", birthDate: "2016-05-05", ageGroupId: ku }));
+    expect((await json(await call("GET", `/players/${a.id}`, admin))).motherName).toBe("Siti Aminah");
+    const ortu = await gabung(admin, "orang_tua", { playerId: a.id });
+    const pel = await gabung(admin, "pelatih");
+    const ekspor = (cookie: string | undefined, playerIds: string[]) => call("POST", "/players/match-export", cookie ?? "", { playerIds });
+
+    expect((await ekspor(undefined, [a.id])).status).toBe(401);
+    expect((await ekspor(ortu.cookie, [a.id])).status).toBe(403);
+    expect((await ekspor(pel.cookie, [a.id])).status).toBe(403);
+    expect((await ekspor(admin, [])).status).toBe(400);
+    expect((await ekspor(admin, ["bukan-uuid"])).status).toBe(400);
+    expect((await ekspor(admin, [a.id, randomUUID()])).status).toBe(404); // satu tidak ada membatalkan semuanya
+    const reg = await call("POST", "/auth/register-ssb", undefined, { ssbName: `Match ${uid}`, slug: `m-${uid}`, adminName: "Admin M", email: `match-${uid}@uji.test`, password: PASS });
+    ssbIds.push((await json(reg)).ssbId);
+    expect((await ekspor(sessionOf(reg), [a.id])).status).toBe(404); // siswa SSB lain
+
+    if (!process.env.CHROMIUM_PATH) return; // render PDF butuh Chromium; akses di atas sudah teruji
+    const kkDoc = await PDFDocument.create();
+    kkDoc.addPage();
+    kkDoc.addPage();
+    const kk = await kkDoc.save();
+    expect((await upload(a.id, admin, { kind: "kartu_keluarga" }, kk, "kk.pdf")).status).toBe(201);
+    const res = await ekspor(admin, [b.id, a.id]);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    const out = await PDFDocument.load(new Uint8Array(await res.arrayBuffer()));
+    expect(out.getPageCount()).toBe(1 + 1 + 2); // Bima: data; Ali: data + KK 2 halaman
+  }, 90_000);
 
   test("SSB lain tidak bisa membaca berkas (isolasi tenant)", async () => {
     const { admin } = await ssbTunggal();
