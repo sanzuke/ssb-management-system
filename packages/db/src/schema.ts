@@ -64,6 +64,8 @@ export const ssb = pgTable(
     plan: text("plan").notNull().default("dasar"),
     /** Penghitung nomor anggota pemain; dinaikkan atomik saat pemain dibuat. */
     memberSeq: integer("member_seq").notNull().default(0),
+    /** Awalan nomor anggota otomatis, termasuk pemisah: "FUFA-" menghasilkan FUFA-0001, "P" menghasilkan P0001. */
+    memberPrefix: text("member_prefix").notNull().default("P"),
     /** Kunci berkas logo di penyimpanan upload: <ssb>/logo-<versi>.<ekstensi>; kosong bila belum diunggah. */
     logoKey: text("logo_key"),
     createdAt: createdAt(),

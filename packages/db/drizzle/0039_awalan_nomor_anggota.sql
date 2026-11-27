@@ -1,0 +1,1 @@
+ALTER TABLE "ssb" ADD COLUMN "member_prefix" text DEFAULT 'P' NOT NULL;

@@ -92,15 +92,15 @@ const toExtra = (r: Omit<PlayerExtra, "documentStatus"> & { documentStatus: stri
   shoeSize: r.shoeSize,
 });
 
-/** Nomor anggota otomatis: penghitung per SSB dinaikkan atomik; nomor yang sudah dipakai ID buatan sendiri dilewati. */
+/** Nomor anggota otomatis (awalan SSB + urutan 4 digit, mis. FUFA-0001): penghitung per SSB dinaikkan atomik; nomor yang sudah dipakai ID buatan sendiri dilewati. */
 async function nextMemberNo(tx: Tx, ssbId: string): Promise<string> {
   for (let i = 0; i < 200; i++) {
     const [seq] = await tx
       .update(schema.ssb)
       .set({ memberSeq: sql`${schema.ssb.memberSeq} + 1` })
       .where(eq(schema.ssb.id, ssbId))
-      .returning({ n: schema.ssb.memberSeq });
-    const no = `P${String(seq!.n).padStart(4, "0")}`;
+      .returning({ n: schema.ssb.memberSeq, prefix: schema.ssb.memberPrefix });
+    const no = `${seq!.prefix}${String(seq!.n).padStart(4, "0")}`;
     const [dup] = await tx.select({ id: schema.player.id }).from(schema.player).where(eq(schema.player.memberNo, no)).limit(1);
     if (!dup) return no;
   }

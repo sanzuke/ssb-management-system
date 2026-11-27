@@ -88,6 +88,13 @@ run("pemain, penugasan, dan batas data per role", () => {
     expect((await mkPlayer(y.admin, "Satu")).memberNo).toBe("P0001");
   });
 
+  test("nomor anggota memakai awalan SSB dan urutan 4 digit (FUFA-0001)", async () => {
+    const x = await newSsb("noPre");
+    await withTenant(db, x.ssbId, (tx) => tx.update(schema.ssb).set({ memberPrefix: "FUFA-" }).where(eq(schema.ssb.id, x.ssbId)));
+    expect((await mkPlayer(x.admin, "Satu")).memberNo).toBe("FUFA-0001");
+    expect((await mkPlayer(x.admin, "Dua")).memberNo).toBe("FUFA-0002");
+  });
+
   test("validasi biodata dan KU dari SSB lain ditolak", async () => {
     const a = await newSsb("val");
     const b = await newSsb("valB");
