@@ -1,6 +1,7 @@
 import { A, useNavigate, useParams } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { createSignal, For, onMount, Show } from "solid-js";
+import Field from "~/components/Field";
 import GrafikNilai from "~/components/GrafikNilai";
 import HasilNilai from "~/components/HasilNilai";
 import KepalaHalaman from "~/components/KepalaHalaman";
@@ -116,7 +117,7 @@ export default function DetailTalenta() {
                     when={!t().interested}
                     fallback={<p class="catatan">Ketertarikan Anda sudah dikirim ke admin akademi.</p>}
                   >
-                    <input type="text" maxlength={300} placeholder="Catatan untuk admin (opsional)" aria-label="Catatan" value={note()} onInput={(e) => setNote(e.currentTarget.value)} />
+                    <Field id="catatan-minat" label="Catatan untuk admin (opsional)" maxlength={300} placeholder="Mis. Ingin mengundang trial bulan depan" value={note()} onInput={setNote} />
                     <button type="button" class="tombol utama" disabled={sibuk()} onClick={tertarik}>
                       {sibuk() ? "Mengirim…" : "Saya tertarik"}
                     </button>

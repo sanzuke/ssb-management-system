@@ -1,5 +1,6 @@
 import type { PlayerTalentStatus } from "@ssb/shared";
 import { createSignal, onMount, Show } from "solid-js";
+import Field from "~/components/Field";
 import { api, ApiError } from "~/lib/api";
 
 /**
@@ -76,7 +77,15 @@ export default function TalentaSiswa(props: { playerId: string; peran: "admin_ss
               </Show>
             </Show>
             <Show when={props.peran === "admin_ssb"}>
-              <input type="text" maxlength={200} placeholder="Sorotan singkat (opsional), mis. Penyerang cepat" aria-label="Sorotan" value={headline()} onInput={(e) => setHeadline(e.currentTarget.value)} />
+              <Field
+                id="sorotan-talenta"
+                label="Sorotan singkat (opsional)"
+                maxlength={200}
+                placeholder="Mis. Penyerang cepat dengan visi bermain bagus"
+                hint="Tampil di kartu talenta yang dilihat pemandu bakat."
+                value={headline()}
+                onInput={setHeadline}
+              />
               <p class="aksi-baris">
                 <Show
                   when={v().published}
