@@ -87,6 +87,7 @@ export const permissions = {
   "assignment.manage": { roles: ["admin_ssb"], desc: "Menugaskan pelatih dan korlas ke KU per periode" },
   "report.publish": { roles: ["admin_ssb", "korlas"], desc: "Menerbitkan rapor ke orang tua (wewenang korlas: menunggu keputusan)" },
   "site.manage": { roles: ["admin_ssb"], desc: "Menyunting draf konten landing page akademi dan menerbitkannya" },
+  "news.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"], desc: "Membaca berita akademi di aplikasi (artikel yang sudah terbit)" },
   "post.write": {
     roles: ["admin_ssb", "pelatih", "korlas"],
     desc: "Menulis artikel untuk landing page, mengunggah gambarnya, dan menerbitkan artikel sendiri (admin SSB: semua artikel)",

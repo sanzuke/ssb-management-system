@@ -312,6 +312,14 @@ run("artikel landing page (database)", () => {
     expect(detail.blocks.id.map((b) => b.t)).toEqual(["p", "p"]);
     expect(detail.blocks.en).toBeUndefined();
 
+    // Berita di aplikasi: anggota yang masuk melihat artikel terbit yang sama; tanpa login ditolak; draf tidak keluar.
+    const berita = await json<PublicPostList>(await call("GET", "/news", a.admin));
+    expect([berita.total, berita.items[0]?.slug]).toEqual([1, satu.slug]);
+    expect((await json<PublicPost>(await call("GET", `/news/${satu.slug}`, a.admin))).blocks.id.map((b) => b.t)).toEqual(["p", "p"]);
+    expect((await call("GET", `/news/${dua.slug}`, a.admin)).status).toBe(404);
+    expect((await call("GET", "/news")).status).toBe(401);
+    expect((await json<PublicPostList>(await call("GET", "/news", (await daftar("beritaB")).admin))).total).toBe(0);
+
     // Draf kedua tetap tersembunyi; tarik membuat 404 lagi.
     expect((await call("GET", `/public/site/${a.slug}/posts/${dua.slug}`)).status).toBe(404);
     const tarik = await json<PostAdminDetail>(await call("POST", `/posts/${satu.id}/unpublish`, a.admin));

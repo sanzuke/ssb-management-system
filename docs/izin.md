@@ -35,6 +35,7 @@ Endpoint dijaga dengan `requirePermission(<izin>)`. Pembatasan data per baris (p
 | `assignment.manage` | Menugaskan pelatih dan korlas ke KU per periode | ya | - | - | - |
 | `report.publish` | Menerbitkan rapor ke orang tua (wewenang korlas: menunggu keputusan) | ya | - | ya | - |
 | `site.manage` | Menyunting draf konten landing page akademi dan menerbitkannya | ya | - | - | - |
+| `news.read` | Membaca berita akademi di aplikasi (artikel yang sudah terbit) | ya | ya | ya | ya |
 | `post.write` | Menulis artikel untuk landing page, mengunggah gambarnya, dan menerbitkan artikel sendiri (admin SSB: semua artikel) | ya | ya | ya | - |
 | `mailbox.manage` | Membuat, mereset sandi, dan menghapus kotak surat email akademi di server | ya | - | - | - |
 | `merchandise.manage` | Mengelola produk merchandise dan pesanan penjualan | ya | - | - | - |

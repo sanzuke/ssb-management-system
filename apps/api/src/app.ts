@@ -12,7 +12,7 @@ import { feeRoutes } from "./fees";
 import { feeSettingRoutes } from "./fee-settings";
 import { whatsappSettingRoutes } from "./whatsapp";
 import { mailboxRoutes, type MailboxAdmin } from "./mailboxes";
-import { postRoutes, publicPostRoutes } from "./posts";
+import { newsRoutes, postRoutes, publicPostRoutes } from "./posts";
 import { seoRoutes } from "./seo";
 import { publicSiteRoutes, siteRoutes } from "./site";
 import { memberRoutes } from "./members";
@@ -122,6 +122,7 @@ export function createApp(
         }),
       )
       .route("/", mailboxRoutes(deps.mailboxes ?? null))
+      .route("/", newsRoutes(db, { publicApiUrl: env.PUBLIC_API_URL ?? "http://localhost:3000" }))
       .route("/", postRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads", publicApiUrl: env.PUBLIC_API_URL ?? "http://localhost:3000" }))
       .route(
         "/",

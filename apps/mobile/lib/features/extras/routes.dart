@@ -9,11 +9,14 @@ import 'documents_page.dart';
 import 'donations_page.dart';
 import 'invoice_detail_page.dart';
 import '../parent/parent_home_page.dart' show InvoicesPage;
+import '../news/news_page.dart';
 import 'scan_page.dart';
 
 /// Rute fitur tambahan: kalender, donasi, berkas, kartu QR, pemindai, izin, rincian tagihan.
 final List<RouteBase> extrasRoutes = [
   GoRoute(path: '/pindai', builder: (_, _) => const ScanPage()),
+  GoRoute(path: '/berita', builder: (_, _) => const NewsListPage()),
+  GoRoute(path: '/berita/:slug', builder: (_, s) => NewsDetailPage(slug: s.pathParameters['slug']!)),
   GoRoute(path: '/kalender', builder: (_, _) => const CalendarPage()),
   GoRoute(path: '/donasi', builder: (_, _) => const CampaignsPage()),
   GoRoute(path: '/donasi/:id', builder: (_, s) => CampaignDetailPage(id: s.pathParameters['id']!)),

@@ -445,3 +445,30 @@ export function publicPostRoutes(db: Db, opts: PublicPostOptions) {
       })
   );
 }
+
+/**
+ * Berita di aplikasi: artikel terbit yang sama dengan landing page, dibaca anggota yang sudah masuk.
+ * Menulis tetap lewat /posts (web). Gambar memakai alamat publik yang sama dengan landing.
+ */
+export function newsRoutes(db: Db, opts: { publicApiUrl: string }) {
+  const slugOfSsb = async (ssbId: string) => {
+    const [d] = await db.select({ slug: schema.ssbDirectory.slug }).from(schema.ssbDirectory).where(eq(schema.ssbDirectory.ssbId, ssbId)).limit(1);
+    if (!d) throw notFound("Berita");
+    return d.slug;
+  };
+  return new Hono<AppEnv>()
+    .get("/news", requirePermission("news.read"), async (c) => {
+      const m = c.get("auth")!.member!;
+      const page = clampPage(c.req.query("page"), 1, 10_000);
+      const pageSize = clampPage(c.req.query("pageSize"), 10, PAGE_SIZE_MAX);
+      c.header("cache-control", "private, no-store");
+      return c.json(await loadPublicList(db, m.ssbId, await slugOfSsb(m.ssbId), opts.publicApiUrl, page, pageSize));
+    })
+    .get("/news/:slug", requirePermission("news.read"), async (c) => {
+      const m = c.get("auth")!.member!;
+      const post = await loadPublicPost(db, m.ssbId, c.req.param("slug").toLowerCase(), opts.publicApiUrl, await slugOfSsb(m.ssbId));
+      if (!post) throw notFound("Berita");
+      c.header("cache-control", "private, no-store");
+      return c.json(post);
+    });
+}

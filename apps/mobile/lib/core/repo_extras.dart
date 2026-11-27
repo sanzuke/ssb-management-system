@@ -11,6 +11,7 @@ import 'api.dart';
 import 'config.dart';
 import 'models.dart';
 import 'models_extras.dart';
+import 'models_news.dart';
 
 /// Isi berkas yang diunduh dengan token bearer.
 class DownloadedFile {
@@ -124,6 +125,10 @@ class ExtrasRepository {
       _list(await api.get('/sessions/${Uri.encodeComponent(sessionId)}/absence-requests'), SessionAbsenceRequest.fromJson);
 
   // ---- Kartu dan absensi ----
+
+  Future<NewsPage> news({int page = 1}) async => NewsPage.fromJson(await api.get('/news', query: {'page': '$page', 'pageSize': '10'}) as Map<String, dynamic>);
+
+  Future<NewsDetail> newsDetail(String slug) async => NewsDetail.fromJson(await api.get('/news/${Uri.encodeComponent(slug)}') as Map<String, dynamic>);
 
   Future<PlayerCard> playerCard(String id) async => PlayerCard.fromJson(await api.get('/players/${Uri.encodeComponent(id)}') as Map<String, dynamic>);
 

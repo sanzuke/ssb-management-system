@@ -142,6 +142,7 @@ run("matriks izin per endpoint (database)", () => {
     { method: "GET", path: "/site", perm: "site.manage" },
     { method: "GET", path: "/trials", perm: "trial.manage" },
     { method: "GET", path: "/posts", perm: "post.write" },
+    { method: "GET", path: "/news", perm: "news.read" },
     { method: "GET", path: "/mailboxes", perm: "mailbox.manage" },
   ];
   for (const e of endpoints) {
