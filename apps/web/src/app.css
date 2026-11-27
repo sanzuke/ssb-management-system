@@ -1868,36 +1868,103 @@ a {
   font-weight: 800;
 }
 
-.daftar-scout {
+.angka-tab {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(20, 32, 26, 0.1);
+  font-size: 0.8rem;
+}
+.tab-periode button[aria-pressed="true"] .angka-tab {
+  background: rgba(255, 255, 255, 0.25);
+}
+.kartu-scout-daftar {
   display: grid;
   gap: 10px;
-  margin: 0 0 20px;
+  margin: 0 0 24px;
   padding: 0;
   list-style: none;
 }
-.daftar-scout li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px;
+.kartu-scout {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
   border: 1px solid var(--garis);
-  border-radius: 10px;
+  border-radius: 12px;
   background: #fff;
 }
-.daftar-scout p {
-  margin: 2px 0;
+.kartu-scout.menunggu {
+  border-color: var(--kuning-tua);
+  background: #fffbea;
 }
-
-.lencana-menu {
-  margin-left: auto;
-  min-width: 1.3rem;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--merah);
-  color: #fff;
-  font-size: 0.75rem;
+.avatar-scout {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--rumput);
+  color: var(--kuning);
+  font-family: var(--judul);
   font-weight: 800;
-  line-height: 1.3rem;
-  text-align: center;
+}
+.avatar-scout.minat {
+  border-radius: 12px;
+  background: var(--kuning);
+  color: var(--tinta);
+}
+.isi-scout {
+  min-width: 0;
+}
+.judul-scout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.meta-scout {
+  margin: 2px 0 0;
+  color: var(--redup);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.alasan-scout {
+  margin: 6px 0 0;
+  font-style: italic;
+}
+.aksi-scout {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pil-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e9ecf3;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.pil-status[data-status="menunggu"] {
+  background: var(--kuning);
+  color: var(--tinta);
+}
+.pil-status[data-status="aktif"] {
+  background: #dff3e6;
+  color: #1f6b3a;
+}
+.pil-status[data-status="ditolak"] {
+  background: var(--merah-muda);
+  color: var(--merah);
+}
+@media (max-width: 640px) {
+  .kartu-scout {
+    grid-template-columns: auto 1fr;
+  }
+  .aksi-scout {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
 }
