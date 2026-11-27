@@ -205,6 +205,8 @@ export const player = pgTable(
     guardianName: text("guardian_name"),
     /** Nama ibu kandung, untuk data pendaftaran pertandingan. */
     motherName: text("mother_name"),
+    /** Kunci berkas foto ibu kandung (penyimpanan upload); hanya admin dan orang tua anak itu yang mengelola dan melihat. */
+    motherPhotoKey: text("mother_photo_key"),
     guardianWhatsapp: text("guardian_whatsapp"),
     documentStatus: text("document_status").notNull().default("belum"),
     heightCm: smallint("height_cm"),

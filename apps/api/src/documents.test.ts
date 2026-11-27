@@ -200,6 +200,35 @@ run("berkas siswa: API dan batas data per role", () => {
     expect((await call("DELETE", `/players/${a.id}/documents/${aktaId}`, ortu.cookie)).status).toBe(204);
   });
 
+  test("foto ibu kandung: admin dan orang tua anaknya saja; pelatih, anak lain, dan non-gambar ditolak", async () => {
+    const { admin } = await ssbTunggal();
+    const a = await json(await call("POST", "/players", admin, { fullName: "Anak Foto Ibu A", birthDate: "2016-04-05" }));
+    const b = await json(await call("POST", "/players", admin, { fullName: "Anak Foto Ibu B", birthDate: "2016-05-05" }));
+    const ortu = await gabung(admin, "orang_tua", { playerId: a.id });
+    const pel = await gabung(admin, "pelatih");
+    const kirim = (id: string, cookie: string, bytes: Uint8Array) => {
+      const f = new FormData();
+      f.set("file", new File([bytes as BlobPart], "ibu.png"));
+      return app.request(`/players/${id}/mother-photo`, { method: "PUT", headers: { cookie, origin: "http://localhost:3001" }, body: f });
+    };
+    expect((await kirim(a.id, pel.cookie, PNG)).status).toBe(403);
+    expect((await kirim(b.id, ortu.cookie, PNG)).status).toBe(404); // anak orang lain
+    expect((await kirim(a.id, ortu.cookie, Uint8Array.from(Buffer.from("bukan gambar sama sekali")))).status).toBe(415);
+    const up = await kirim(a.id, ortu.cookie, PNG);
+    expect(up.status).toBe(200);
+    const v = (await json(up)).motherPhotoV;
+    expect((await json(await call("GET", `/players/${a.id}`, admin))).motherPhotoV).toBe(v);
+    expect((await json(await call("GET", `/players/${a.id}`, admin))).photoV).toBeNull(); // foto siswa tidak tersentuh
+    const img = await call("GET", `/players/${a.id}/mother-photo`, admin);
+    expect([img.status, img.headers.get("content-type")]).toEqual([200, "image/png"]);
+    expect((await call("GET", `/players/${a.id}/mother-photo`, pel.cookie)).status).toBe(403);
+    expect((await call("GET", `/players/${a.id}/mother-photo`, "")).status).toBe(401);
+    expect((await call("GET", `/players/${b.id}/mother-photo`, ortu.cookie)).status).toBe(404);
+    expect((await call("DELETE", `/players/${a.id}/mother-photo`, pel.cookie)).status).toBe(403);
+    expect((await call("DELETE", `/players/${a.id}/mother-photo`, ortu.cookie)).status).toBe(204);
+    expect((await call("GET", `/players/${a.id}/mother-photo`, admin)).status).toBe(404);
+  });
+
   test("PDF data pertandingan: hanya admin, siswa terpilih, dan PDF sungguhan bila Chromium tersedia", async () => {
     const { admin } = await ssbTunggal();
     const ku = (await json(await call("POST", "/age-groups", admin, { name: "KU-M", minAge: 9, maxAge: 12 }))).id;

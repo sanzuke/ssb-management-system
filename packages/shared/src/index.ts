@@ -422,6 +422,8 @@ export type PlayerExtra = {
   birthPlace: string | null;
   guardianName: string | null;
   motherName: string | null;
+  /** Versi foto ibu kandung; null bila belum ada. URL `/players/:id/mother-photo?v=<versi>`. */
+  motherPhotoV: string | null;
   guardianWhatsapp: string | null;
   documentStatus: DocumentStatus;
   heightCm: number | null;

@@ -70,6 +70,7 @@ const playerCols = {
   birthPlace: schema.player.birthPlace,
   guardianName: schema.player.guardianName,
   motherName: schema.player.motherName,
+  motherPhotoKey: schema.player.motherPhotoKey,
   guardianWhatsapp: schema.player.guardianWhatsapp,
   documentStatus: schema.player.documentStatus,
   heightCm: schema.player.heightCm,
@@ -79,11 +80,12 @@ const playerCols = {
   jerseySize: schema.player.jerseySize,
   shoeSize: schema.player.shoeSize,
 };
-const toExtra = (r: Omit<PlayerExtra, "documentStatus"> & { documentStatus: string }): PlayerExtra => ({
+const toExtra = (r: Omit<PlayerExtra, "documentStatus" | "motherPhotoV"> & { documentStatus: string; motherPhotoKey: string | null }): PlayerExtra => ({
   nisn: r.nisn,
   birthPlace: r.birthPlace,
   guardianName: r.guardianName,
   motherName: r.motherName,
+  motherPhotoV: photoVersion(r.motherPhotoKey),
   guardianWhatsapp: r.guardianWhatsapp,
   documentStatus: r.documentStatus as PlayerExtra["documentStatus"],
   heightCm: r.heightCm,
@@ -503,6 +505,81 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
             .limit(1);
           if (!cur) return undefined;
           await tx.update(schema.player).set({ photoKey: null }).where(eq(schema.player.id, id));
+          return cur.key;
+        });
+        if (old === undefined) throw notFound("Siswa");
+        if (old) await store.remove(old);
+        return c.body(null, 204);
+      })
+
+      // Foto ibu kandung (untuk data pertandingan). Data pribadi keluarga: hanya admin SSB dan orang tua anak itu (izin document.*).
+      .put(
+        "/players/:id/mother-photo",
+        requirePermission("document.write"),
+        bodyLimit({
+          maxSize: PHOTO_MAX_BYTES + 64 * 1024,
+          onError: () => {
+            throw new HttpError(413, "photo_too_large", "Foto terlalu besar (maksimal 2 MB)");
+          },
+        }),
+        async (c) => {
+          const m = ctx(c);
+          const id = uuidOr404(c.req.param("id"), "Siswa");
+          const body = await c.req.parseBody().catch(() => ({}) as Record<string, unknown>);
+          const file = body.file;
+          if (!(file instanceof File)) throw new HttpError(400, "bad_request", 'Kirim berkas foto pada kolom "file"');
+          if (file.size > PHOTO_MAX_BYTES) throw new HttpError(413, "photo_too_large", "Foto terlalu besar (maksimal 2 MB)");
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const ext = sniffImage(bytes);
+          if (!ext) throw new HttpError(415, "photo_type", "Foto harus berformat JPG, PNG, atau WebP");
+          const key = newPhotoKey(m.ssbId, `${id}-ibu`, ext);
+          const old = await withTenant(db, m.ssbId, async (tx) => {
+            const [cur] = await tx
+              .select({ key: schema.player.motherPhotoKey })
+              .from(schema.player)
+              .where(and(eq(schema.player.id, id), visibleTo(m)))
+              .limit(1);
+            if (!cur) return undefined;
+            await store.put(key, bytes);
+            await tx.update(schema.player).set({ motherPhotoKey: key }).where(eq(schema.player.id, id));
+            return cur.key;
+          });
+          if (old === undefined) throw notFound("Siswa");
+          if (old) await store.remove(old);
+          return c.json({ motherPhotoV: photoVersion(key) });
+        },
+      )
+
+      .get("/players/:id/mother-photo", requirePermission("document.read"), async (c) => {
+        const m = ctx(c);
+        const id = uuidOr404(c.req.param("id"), "Siswa");
+        const [row] = await withTenant(db, m.ssbId, (tx) =>
+          tx
+            .select({ key: schema.player.motherPhotoKey })
+            .from(schema.player)
+            .where(and(eq(schema.player.id, id), visibleTo(m)))
+            .limit(1),
+        );
+        const bytes = row?.key ? await store.get(row.key) : null;
+        if (!row?.key || !bytes) throw notFound("Foto");
+        return c.body(bytes, 200, {
+          "content-type": photoMime(photoExt(row.key)),
+          "cache-control": "private, max-age=31536000, immutable",
+          "x-content-type-options": "nosniff",
+        });
+      })
+
+      .delete("/players/:id/mother-photo", requirePermission("document.write"), async (c) => {
+        const m = ctx(c);
+        const id = uuidOr404(c.req.param("id"), "Siswa");
+        const old = await withTenant(db, m.ssbId, async (tx) => {
+          const [cur] = await tx
+            .select({ key: schema.player.motherPhotoKey })
+            .from(schema.player)
+            .where(and(eq(schema.player.id, id), visibleTo(m)))
+            .limit(1);
+          if (!cur) return undefined;
+          await tx.update(schema.player).set({ motherPhotoKey: null }).where(eq(schema.player.id, id));
           return cur.key;
         });
         if (old === undefined) throw notFound("Siswa");

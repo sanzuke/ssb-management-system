@@ -3,6 +3,7 @@ import { hitungTren } from "@ssb/shared/aspects";
 import { Title } from "@solidjs/meta";
 import KartuProfil from "~/components/KartuProfil";
 import BerkasSiswa from "~/components/BerkasSiswa";
+import FotoIbu from "~/components/FotoIbu";
 import CederaPemain from "~/components/CederaPemain";
 import LencanaPemain from "~/components/LencanaPemain";
 import PosisiPemain from "~/components/PosisiPemain";
@@ -357,6 +358,7 @@ export default function DetailPemain() {
 
                   <Show when={["admin_ssb", "orang_tua"].includes(me()!.active!.role)}>
                     <BerkasSiswa playerId={pl()!.id} />
+                    <FotoIbu playerId={pl()!.id} versi={pl()!.motherPhotoV} nama={pl()!.motherName} onUbah={(v) => setPl({ ...pl()!, motherPhotoV: v })} />
                   </Show>
 
                   <Show when={me()!.active!.role !== "orang_tua"}>

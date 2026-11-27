@@ -80,7 +80,7 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
       const ids = [...new Set(c.req.valid("json").playerIds)];
       const { ssbName, players } = await withTenant(db, m.ssbId, async (tx) => {
         const rows = await tx
-          .select({ id: schema.player.id, fullName: schema.player.fullName, birthPlace: schema.player.birthPlace, birthDate: schema.player.birthDate, motherName: schema.player.motherName, photoKey: schema.player.photoKey })
+          .select({ id: schema.player.id, fullName: schema.player.fullName, birthPlace: schema.player.birthPlace, birthDate: schema.player.birthDate, motherName: schema.player.motherName, photoKey: schema.player.photoKey, motherPhotoKey: schema.player.motherPhotoKey })
           .from(schema.player)
           .where(and(inArray(schema.player.id, ids), visibleTo(m)));
         if (rows.length !== ids.length) throw new HttpError(404, "not_found", "Ada siswa yang tidak ditemukan");
@@ -95,10 +95,12 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
         const players: MatchPlayer[] = [];
         for (const id of ids) {
           const r = byId.get(id)!;
-          const pb = r.photoKey ? await store.get(r.photoKey) : null;
-          const pe = pb ? sniffImage(pb) : null;
-          const photoDataUri = pb && pe ? `data:${photoMime(pe)};base64,${Buffer.from(pb).toString("base64")}` : null;
-          players.push({ ...r, photoDataUri, kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran") });
+          const photo = async (key: string | null) => {
+            const pb = key ? await store.get(key) : null;
+            const pe = pb ? sniffImage(pb) : null;
+            return pb && pe ? `data:${photoMime(pe)};base64,${Buffer.from(pb).toString("base64")}` : null;
+          };
+          players.push({ ...r, photoDataUri: await photo(r.photoKey), motherPhotoDataUri: await photo(r.motherPhotoKey), kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran") });
         }
         return { ssbName: s?.name ?? "", players };
       });

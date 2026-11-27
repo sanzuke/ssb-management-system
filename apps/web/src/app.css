@@ -1689,3 +1689,28 @@ a {
   width: 2.5rem;
   text-align: center;
 }
+
+/* ---- Foto ibu kandung di profil ---- */
+.foto-ibu-isi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.foto-ibu-isi img,
+.foto-ibu-kosong {
+  width: 96px;
+  height: 128px;
+  border-radius: 8px;
+  object-fit: cover;
+  object-position: center top;
+  border: 1px solid var(--garis);
+}
+.foto-ibu-kosong {
+  display: grid;
+  place-items: center;
+  color: var(--redup);
+  font-size: 0.85rem;
+  text-align: center;
+  border-style: dashed;
+}

@@ -288,6 +288,13 @@
       "when": 1795785560740,
       "tag": "0040_nama_ibu_kandung",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1795806026761,
+      "tag": "0041_foto_ibu_kandung",
+      "breakpoints": true
     }
   ]
 }
