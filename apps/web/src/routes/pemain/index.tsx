@@ -327,7 +327,7 @@ export default function DaftarPemain() {
                     {dipilih().length > 0 ? `${dipilih().length} siswa dipilih (maksimal ${MATCH_EXPORT_MAX})` : "Centang siswa untuk membuat PDF data pertandingan: nama, tempat dan tanggal lahir, ibu kandung, KK, dan akta lahir."}
                   </span>
                   <button type="button" class="tombol utama tombol-kecil" disabled={dipilih().length === 0 || mengunduh()} onClick={unduhPertandingan}>
-                    {mengunduh() ? "Menyiapkan PDF…" : "Unduh data pertandingan (PDF)"}
+                    {mengunduh() ? "Menyiapkan PDF…" : "Generate Album (PDF)"}
                   </button>
                   <Show when={dipilih().length > 0}>
                     <button type="button" class="tombol tipis tombol-kecil" onClick={() => setDipilih([])}>
