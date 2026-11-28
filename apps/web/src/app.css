@@ -1968,3 +1968,8 @@ a {
     justify-content: flex-start;
   }
 }
+
+/* Judul panel tanpa tombol di sebelahnya: teks penjelasan mengisi lebar penuh. */
+.panel-nilai .panel-kepala > div:only-child {
+  flex: 1 1 100%;
+}
