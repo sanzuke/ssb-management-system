@@ -21,7 +21,7 @@ export const playerInputSchema = z.object({
 export type PlayerInput = z.infer<typeof playerInputSchema>;
 
 /** Role pengguna di dalam SSB. */
-export const userRoleSchema = z.enum(["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"]);
+export const userRoleSchema = z.enum(["admin_ssb", "pelatih", "korlas", "orang_tua", "scout", "official", "manager", "medis"]);
 export type UserRole = z.infer<typeof userRoleSchema>;
 
 /**
@@ -93,14 +93,14 @@ export const permissions = {
   "talent.manage": { roles: ["admin_ssb"], desc: "Menerbitkan siswa ke daftar talenta, menyetujui atau menolak pemandu bakat, dan menindaklanjuti ketertarikan" },
   "talent.consent": { roles: ["orang_tua"], desc: "Memberi atau mencabut persetujuan agar anak tampil di daftar talenta muda (anaknya)" },
   "talent.status": { roles: ["admin_ssb", "orang_tua"], desc: "Melihat status persetujuan dan penerbitan talenta seorang siswa (orang tua: anaknya)" },
-  "news.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"], desc: "Membaca berita akademi di aplikasi (artikel yang sudah terbit)" },
+  "news.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua", "official", "manager", "medis"], desc: "Membaca berita akademi di aplikasi (artikel yang sudah terbit)" },
   "post.write": {
     roles: ["admin_ssb", "pelatih", "korlas"],
     desc: "Menulis artikel untuk landing page, mengunggah gambarnya, dan menerbitkan artikel sendiri (admin SSB: semua artikel)",
   },
   "mailbox.manage": { roles: ["admin_ssb"], desc: "Membuat, mereset sandi, dan menghapus kotak surat email akademi di server" },
   "merchandise.manage": { roles: ["admin_ssb"], desc: "Mengelola produk merchandise dan pesanan penjualan" },
-  "calendar.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"], desc: "Melihat kalender akademi: pertandingan, acara, dan libur" },
+  "calendar.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua", "official", "manager", "medis"], desc: "Melihat kalender akademi: pertandingan, acara, dan libur" },
   "calendar.manage": { roles: ["admin_ssb"], desc: "Menambah, mengubah, dan menghapus kegiatan di kalender akademi, termasuk menandainya tampil di landing page" },
   "fundraising.read": {
     roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"],
@@ -125,7 +125,7 @@ export const permissions = {
 export type Permission = keyof typeof permissions;
 export const can = (role: UserRole, p: Permission) => (permissions[p].roles as readonly UserRole[]).includes(role);
 
-const roleOrder: UserRole[] = ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"];
+const roleOrder: UserRole[] = ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout", "official", "manager", "medis"];
 /** Tabel markdown untuk docs/izin.md. */
 export function renderPermissionTable(): string {
   const head = `| Izin | Keterangan | ${roleOrder.join(" | ")} |\n|---|---|${roleOrder.map(() => ":-:").join("|")}|`;
@@ -186,7 +186,7 @@ export type InvitationRow = {
   status: "menunggu" | "diterima" | "kedaluwarsa";
 };
 
-export const invitableRoleSchema = z.enum(["pelatih", "korlas", "orang_tua"]);
+export const invitableRoleSchema = z.enum(["pelatih", "korlas", "orang_tua", "official", "manager", "medis"]);
 
 export const createInvitationSchema = z.object({
   role: invitableRoleSchema,
@@ -240,6 +240,8 @@ export type MemberRow = {
   name: string;
   email: string;
   role: UserRole;
+  /** ID staf otomatis; kosong untuk peran tanpa nomor dan anggota lama. */
+  staffNo: string | null;
   whatsapp: string | null;
   joinedAt: string;
   isSelf: boolean;
@@ -275,6 +277,8 @@ export const membershipSchema = z.object({
   status: memberStatusSchema.default("aktif"),
   /** Kode SSB (dipakai saat login dan tautan pendaftaran); kosong bila belum terdaftar di direktori. */
   ssbSlug: z.string().nullable().default(null),
+  /** ID staf (FU-COA-2027-0001 dan sejenisnya); kosong untuk peran tanpa nomor dan akun lama. */
+  staffNo: z.string().nullable().default(null),
   userId: z.string(),
   ssbName: z.string(),
   role: userRoleSchema,

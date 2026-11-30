@@ -4,6 +4,8 @@ import { eq, like } from "drizzle-orm";
 import { createDb, schema, withTenant } from "@ssb/db";
 import { createApp } from "./app";
 
+const TAHUN = new Date().getFullYear();
+
 const url = process.env.DATABASE_URL;
 const run = url ? describe : describe.skip;
 
@@ -73,7 +75,7 @@ run("pemain, penugasan, dan batas data per role", () => {
     const { admin } = await newSsb("no");
     const a = await mkPlayer(admin, "Budi Santoso");
     const b = await mkPlayer(admin, "Andi Pratama");
-    expect([a.memberNo, b.memberNo]).toEqual(["P0001", "P0002"]);
+    expect([a.memberNo, b.memberNo]).toEqual([`FU-SIS-${TAHUN}-0001`, `FU-SIS-${TAHUN}-0002`]);
     const many = await Promise.all(Array.from({ length: 6 }, (_, i) => call("POST", "/players", admin, { fullName: `Paralel ${i}`, birthDate: "2015-01-01" })));
     expect(many.every((r) => r.status === 201)).toBe(true);
     const nos = (await Promise.all(many.map(json))).map((p) => p.memberNo);
@@ -81,18 +83,18 @@ run("pemain, penugasan, dan batas data per role", () => {
     expect(a.status).toBe("aktif");
   });
 
-  test("nomor anggota per SSB: SSB lain mulai dari P0001 lagi", async () => {
+  test("nomor anggota per SSB: SSB lain mulai dari 0001 lagi", async () => {
     const x = await newSsb("noX");
     const y = await newSsb("noY");
-    expect((await mkPlayer(x.admin, "Satu")).memberNo).toBe("P0001");
-    expect((await mkPlayer(y.admin, "Satu")).memberNo).toBe("P0001");
+    expect((await mkPlayer(x.admin, "Satu")).memberNo).toBe(`FU-SIS-${TAHUN}-0001`);
+    expect((await mkPlayer(y.admin, "Satu")).memberNo).toBe(`FU-SIS-${TAHUN}-0001`);
   });
 
-  test("nomor anggota memakai awalan SSB dan urutan 4 digit (FUFA-0001)", async () => {
+  test("nomor anggota memakai awalan SSB dan urutan 4 digit (ABC-SIS-2027-0001)", async () => {
     const x = await newSsb("noPre");
-    await withTenant(db, x.ssbId, (tx) => tx.update(schema.ssb).set({ memberPrefix: "FUFA-" }).where(eq(schema.ssb.id, x.ssbId)));
-    expect((await mkPlayer(x.admin, "Satu")).memberNo).toBe("FUFA-0001");
-    expect((await mkPlayer(x.admin, "Dua")).memberNo).toBe("FUFA-0002");
+    await withTenant(db, x.ssbId, (tx) => tx.update(schema.ssb).set({ memberPrefix: "ABC" }).where(eq(schema.ssb.id, x.ssbId)));
+    expect((await mkPlayer(x.admin, "Satu")).memberNo).toBe(`ABC-SIS-${TAHUN}-0001`);
+    expect((await mkPlayer(x.admin, "Dua")).memberNo).toBe(`ABC-SIS-${TAHUN}-0002`);
   });
 
   test("validasi biodata dan KU dari SSB lain ditolak", async () => {

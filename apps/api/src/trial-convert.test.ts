@@ -159,7 +159,7 @@ run("program dari KU dan konversi pendaftar trial menjadi siswa", () => {
       guardianName: "Hendra Gunawan",
       guardianWhatsapp: "6281234567890",
     });
-    expect(detail.memberNo).toMatch(/^P\d{4}$/);
+    expect(detail.memberNo).toMatch(/^FU-SIS-\d{4}-\d{4}$/);
 
     // Orang tua membuka tautan undangan: langsung terhubung ke siswa ini, dan hanya siswa ini.
     const token = out.invitation.url.split("/undangan/")[1]!;

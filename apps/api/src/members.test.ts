@@ -144,4 +144,27 @@ run("manajemen anggota: daftar, ubah, keluarkan, dan hapus akun", () => {
     expect((await json(sendiri)).error.code).toBe("sole_admin");
     expect((await call("POST", "/auth/delete-account", undefined, { confirm: PASS })).status).toBe(401);
   });
+
+  test("ID staf otomatis per peran dan tahun; ganti peran memberi nomor sesuai kode peran baru", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, { ssbName: `Nomor ${uid}`, slug: `n-${uid}`, adminName: "Admin", email: `adminno-${uid}@uji.test`, password: PASS });
+    expect(reg.status).toBe(201);
+    ssbIds.push((await json(reg)).ssbId);
+    const admin = sessionOf(reg);
+    const th = new Date().getFullYear();
+    const a = await gabung(admin, "official", "Official Satu");
+    const b = await gabung(admin, "official", "Official Dua");
+    const c = await gabung(admin, "pelatih", "Pelatih Satu");
+    const k = await gabung(admin, "korlas", "Korlas Satu");
+    const o = await gabung(admin, "orang_tua", "Ortu Satu");
+    const no = async (id: string) => (await json(await call("GET", "/members", admin))).find((m: any) => m.userId === id).staffNo;
+    expect(await no(a.userId)).toBe(`FU-OFF-${th}-0001`);
+    expect(await no(b.userId)).toBe(`FU-OFF-${th}-0002`);
+    expect(await no(c.userId)).toBe(`FU-COA-${th}-0001`);
+    expect(await no(k.userId)).toBeNull();
+    expect(await no(o.userId)).toBeNull();
+    expect((await call("PATCH", `/members/${k.userId}`, admin, { role: "manager" })).status).toBe(200);
+    expect(await no(k.userId)).toBe(`FU-MGT-${th}-0001`);
+    expect((await call("PATCH", `/members/${a.userId}`, admin, { role: "official" })).status).toBe(200);
+    expect(await no(a.userId)).toBe(`FU-OFF-${th}-0001`);
+  });
 });

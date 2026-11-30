@@ -8,11 +8,12 @@ import { requireAccount, requirePermission, type AppEnv } from "./auth/middlewar
 import { verifyPassword } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/session";
 import { listMemberships } from "./auth/service";
+import { jenisStaf, kodeId, nextId } from "./id-number";
 import { zv } from "./validator";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = () => new HttpError(404, "not_found", "Anggota tidak ditemukan");
-const urutanPeran: Record<UserRole, number> = { admin_ssb: 0, korlas: 1, pelatih: 2, orang_tua: 3, scout: 4 };
+const urutanPeran: Record<UserRole, number> = { admin_ssb: 0, korlas: 1, pelatih: 2, official: 3, manager: 4, medis: 5, orang_tua: 6, scout: 7 };
 
 /** Anggota, anak yang dihubungkan, dan penugasan KU, dibaca di dalam konteks tenant. */
 async function bacaAnggota(db: Db, ssbId: string, selfUserId: string, userId?: string): Promise<MemberRow[]> {
@@ -23,6 +24,7 @@ async function bacaAnggota(db: Db, ssbId: string, selfUserId: string, userId?: s
         name: schema.appUser.name,
         email: schema.account.email,
         role: schema.appUser.role,
+        staffNo: schema.appUser.staffNo,
         whatsapp: schema.appUser.whatsapp,
         joinedAt: schema.appUser.createdAt,
         passwordHash: schema.account.passwordHash,
@@ -41,6 +43,7 @@ async function bacaAnggota(db: Db, ssbId: string, selfUserId: string, userId?: s
       name: r.name,
       email: r.email,
       role: r.role,
+      staffNo: r.staffNo,
       whatsapp: r.whatsapp,
       joinedAt: r.joinedAt.toISOString(),
       isSelf: r.userId === selfUserId,
@@ -86,16 +89,20 @@ export function memberRoutes(db: Db) {
           if (body.role === "orang_tua" && target.assignments > 0)
             throw new HttpError(409, "has_assignments", "Anggota ini masih punya penugasan KU. Hapus dulu di halaman Penugasan");
         }
-        await withTenant(db, m.ssbId, (tx) =>
-          tx
+        await withTenant(db, m.ssbId, async (tx) => {
+          // Pindah ke peran yang punya kode ID: beri nomor baru bila belum ada atau kodenya berbeda dari peran baru.
+          const jenis = body.role !== undefined ? jenisStaf(body.role) : null;
+          const perluNomor = jenis !== null && !target.staffNo?.includes(`-${kodeId[jenis]}-`);
+          await tx
             .update(schema.appUser)
             .set({
               ...(body.name !== undefined ? { name: body.name } : {}),
               ...(body.whatsapp !== undefined ? { whatsapp: body.whatsapp } : {}),
               ...(body.role !== undefined ? { role: body.role } : {}),
+              ...(perluNomor ? { staffNo: await nextId(tx, m.ssbId, jenis) } : {}),
             })
-            .where(eq(schema.appUser.id, id)),
-        );
+            .where(eq(schema.appUser.id, id));
+        });
         return c.json((await bacaAnggota(db, m.ssbId, m.userId, id))[0]);
       })
 

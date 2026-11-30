@@ -29,7 +29,7 @@ import {
  */
 export const appRole = pgRole("ssb_app").existing();
 
-export const userRole = pgEnum("user_role", ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout"]);
+export const userRole = pgEnum("user_role", ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout", "official", "manager", "medis"]);
 export const playerStatus = pgEnum("player_status", ["aktif", "cuti", "keluar"]);
 export const playerPosition = pgEnum("player_position", ["GK", "DF", "MF", "FW"]);
 export const assessmentAspect = pgEnum("assessment_aspect", ["technical", "physical", "tactical", "mental", "movement", "game_intelligence"]);
@@ -64,8 +64,8 @@ export const ssb = pgTable(
     plan: text("plan").notNull().default("dasar"),
     /** Penghitung nomor anggota pemain; dinaikkan atomik saat pemain dibuat. */
     memberSeq: integer("member_seq").notNull().default(0),
-    /** Awalan nomor anggota otomatis, termasuk pemisah: "FUFA-" menghasilkan FUFA-0001, "P" menghasilkan P0001. */
-    memberPrefix: text("member_prefix").notNull().default("P"),
+    /** Awalan ID otomatis: "FU" menghasilkan FU-SIS-2027-0001 (siswa), FU-COA-2027-0001 (pelatih), dan seterusnya. */
+    memberPrefix: text("member_prefix").notNull().default("FU"),
     /** Kunci berkas logo di penyimpanan upload: <ssb>/logo-<versi>.<ekstensi>; kosong bila belum diunggah. */
     logoKey: text("logo_key"),
     createdAt: createdAt(),
@@ -121,9 +121,12 @@ export const appUser = pgTable(
     role: userRole("role").notNull(),
     /** Persetujuan akun: "menunggu" (pemandu bakat yang baru mendaftar), "aktif", atau "ditolak". Akun lama dan undangan langsung aktif. */
     status: text("status").notNull().default("aktif"),
+    /** ID staf otomatis, mis. FU-COA-2027-0001; kosong untuk peran tanpa kode ID dan akun lama. */
+    staffNo: text("staff_no"),
     createdAt: createdAt(),
   },
   (t) => [
+    unique("app_user_ssb_staff_no").on(t.ssbId, t.staffNo),
     check("app_user_status", sql`${t.status} in ('menunggu', 'aktif', 'ditolak')`),
     unique("app_user_ssb_account").on(t.ssbId, t.accountId),
     unique("app_user_ssb_id").on(t.ssbId, t.id),
@@ -136,6 +139,18 @@ export const appUser = pgTable(
       using: sql`account_id = nullif(current_setting('app.account_id', true), '')::uuid`,
     }),
   ],
+).enableRLS();
+
+/** Penghitung ID otomatis per SSB, jenis (SIS, COA, ...), dan tahun; urutan mulai dari 1 tiap tahun. */
+export const idCounter = pgTable(
+  "id_counter",
+  {
+    ssbId: ssbId().references(() => ssb.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    year: integer("year").notNull(),
+    seq: integer("seq").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.ssbId, t.kind, t.year] }), tenantPolicy("id_counter")],
 ).enableRLS();
 
 /** KU: kelompok usia, misalnya KU-10. */

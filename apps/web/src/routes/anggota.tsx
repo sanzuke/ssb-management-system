@@ -11,13 +11,16 @@ import { inisial, tanggal } from "~/lib/pemain";
 import { linkWa } from "~/lib/wa";
 import type { MemberRow } from "@ssb/shared";
 
-type Saring = "semua" | "admin_ssb" | "korlas" | "pelatih" | "orang_tua";
+type Saring = "semua" | "admin_ssb" | "korlas" | "pelatih" | "official" | "manager" | "medis" | "orang_tua";
 type ResetLink = { url: string; name: string; expiresAt: string };
 const SARING: { id: Saring; label: string }[] = [
   { id: "semua", label: "Semua" },
   { id: "admin_ssb", label: "Admin" },
   { id: "korlas", label: "Korlas" },
   { id: "pelatih", label: "Pelatih" },
+  { id: "official", label: "Official" },
+  { id: "manager", label: "Manager" },
+  { id: "medis", label: "Medical" },
   { id: "orang_tua", label: "Orang tua" },
 ];
 const tgl = (s: string) => new Date(s).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
@@ -210,6 +213,11 @@ export default function Anggota() {
                             </Show>
                           </strong>
                           <span class="petunjuk">{r.email}</span>
+                          <Show when={r.staffNo}>
+                            <span class="petunjuk">
+                              ID: <strong>{r.staffNo}</strong>
+                            </span>
+                          </Show>
                           <span class="petunjuk">{rincian(r)}</span>
                         </div>
                         <div class="anggota-chip">

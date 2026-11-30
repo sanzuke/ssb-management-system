@@ -5,6 +5,7 @@ import type { Context } from "hono";
 import { schema, withAccount, withTenant, type Db } from "@ssb/db";
 import type { Membership, SsbInput, UserRole } from "@ssb/shared";
 import { HttpError } from "../errors";
+import { jenisStaf, nextId } from "../id-number";
 import { SESSION_COOKIE, SESSION_TTL_MS, hashToken, newToken } from "./session";
 
 export const isUniqueViolation = (e: unknown) => (e as { code?: string })?.code === "23505" || (e as { cause?: { code?: string } })?.cause?.code === "23505";
@@ -15,7 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function listMemberships(db: Db, accountId: string): Promise<Membership[]> {
   const rows = await withAccount(db, accountId, (tx) =>
     tx
-      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, status: schema.appUser.status, ssbName: schema.ssb.name, ssbSlug: schema.ssbDirectory.slug })
+      .select({ ssbId: schema.appUser.ssbId, userId: schema.appUser.id, role: schema.appUser.role, status: schema.appUser.status, ssbName: schema.ssb.name, ssbSlug: schema.ssbDirectory.slug, staffNo: schema.appUser.staffNo })
       .from(schema.appUser)
       .innerJoin(schema.ssb, eq(schema.ssb.id, schema.appUser.ssbId))
       .leftJoin(schema.ssbDirectory, eq(schema.ssbDirectory.ssbId, schema.appUser.ssbId))
@@ -207,9 +208,10 @@ export async function acceptInvitation(db: Db, token: string, account: { id: str
         .where(and(eq(schema.invitation.secretHash, hashToken(secret)), isNull(schema.invitation.acceptedAt), gt(schema.invitation.expiresAt, new Date())))
         .returning();
       if (!inv) throw invalidInvitation();
+      const jenis = jenisStaf(inv.role);
       const [u] = await tx
         .insert(schema.appUser)
-        .values({ ssbId, accountId: account.id, name: memberName ?? account.name, role: inv.role, whatsapp: whatsapp ?? null })
+        .values({ ssbId, accountId: account.id, name: memberName ?? account.name, role: inv.role, whatsapp: whatsapp ?? null, staffNo: jenis ? await nextId(tx, ssbId, jenis) : null })
         .returning();
       if (inv.playerId && inv.role === "orang_tua") {
         await tx.insert(schema.playerGuardian).values({ ssbId, playerId: inv.playerId, userId: u!.id });

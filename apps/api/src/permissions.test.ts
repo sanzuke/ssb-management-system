@@ -109,7 +109,7 @@ run("matriks izin per endpoint (database)", () => {
     expect(reg.status).toBe(201);
     ssbId = ((await reg.json()) as { ssbId: string }).ssbId;
     cookies.admin_ssb = sessionOf(reg);
-    for (const role of ["pelatih", "korlas", "orang_tua"] as const) {
+    for (const role of ["pelatih", "korlas", "orang_tua", "official", "manager", "medis"] as const) {
       const inv = await call("POST", "/invitations", cookies.admin_ssb!, { role });
       const { token } = (await inv.json()) as { token: string };
       const acc = await app.request(`/invitations/${token}/accept`, {

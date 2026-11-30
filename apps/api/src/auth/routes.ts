@@ -98,7 +98,7 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
       .post("/token", zv("json", loginSchema), async (c) => {
         const { acc, memberships, active } = await verifyLogin(c, c.req.valid("json"));
         // Aplikasi mobile belum punya tampilan pemandu bakat (web saja); keanggotaan scout tidak dikirim ke sana.
-        const mobile = memberships.filter((m) => m.role !== "scout");
+        const mobile = memberships.filter((m) => m.role === "admin_ssb" || m.role === "pelatih" || m.role === "korlas" || m.role === "orang_tua");
         const pakai = active && mobile.some((m) => m.userId === active.userId) ? active : pickActive(mobile);
         return c.json(await tokenBody(acc.id, mobile, pakai));
       })

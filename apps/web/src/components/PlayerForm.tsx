@@ -163,7 +163,7 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
           label="ID siswa"
           maxlength={30}
           autocomplete="off"
-          hint={i ? undefined : "Kosongkan agar dibuat otomatis, berurutan sesuai awalan SSB (mis. FUFA-0001, FUFA-0002)."}
+          hint={i ? undefined : "Kosongkan agar dibuat otomatis, format FU-SIS-tahun-urutan (mis. FU-SIS-2027-0001)."}
           value={memberNo()}
           onInput={setMemberNo}
           error={form.fields().memberNo}

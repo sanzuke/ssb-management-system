@@ -15,7 +15,7 @@ type Saring = "menunggu" | "semua" | "diterima" | "kedaluwarsa";
 
 const tgl = (s: string) => new Date(s).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
 const statusLabel: Record<InvitationRow["status"], string> = { menunggu: "Menunggu", diterima: "Diterima", kedaluwarsa: "Kedaluwarsa" };
-const peran = { pelatih: "Pelatih", korlas: "Koordinator kelompok usia", orang_tua: "Orang tua" };
+const peran = { pelatih: "Pelatih", korlas: "Koordinator kelompok usia", official: "Official", manager: "Manager", medis: "Medical staff", orang_tua: "Orang tua" };
 
 export default function KelolaUndangan() {
   const nav = useNavigate();

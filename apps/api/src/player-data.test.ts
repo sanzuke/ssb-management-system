@@ -121,9 +121,9 @@ run("data siswa: ID siswa, NISN, orang tua, fisik, jersey, dan catatan medis", (
 
   test("ID siswa kosong diberi nomor otomatis yang melewati ID buatan sendiri yang bentrok", async () => {
     const w = await world("otomatis");
-    expect((await call("POST", "/players", w.admin, contoh(w.ku, { memberNo: "P0001", nisn: null }))).status).toBe(201);
+    expect((await call("POST", "/players", w.admin, contoh(w.ku, { memberNo: `FU-SIS-${new Date().getFullYear()}-0001`, nisn: null }))).status).toBe(201);
     const { id } = await json(call("POST", "/players", w.admin, contoh(w.ku, { memberNo: "", nisn: null, fullName: "Otomatis Satu" })));
-    expect((await detail(w.admin, id)).memberNo).toBe("P0002"); // P0001 sudah dipakai
+    expect((await detail(w.admin, id)).memberNo).toBe(`FU-SIS-${new Date().getFullYear()}-0002`); // 0001 sudah dipakai
   });
 
   test("ID siswa dan NISN ganda ditolak 409 dengan pesan di kolomnya; SSB lain tidak terpengaruh", async () => {
