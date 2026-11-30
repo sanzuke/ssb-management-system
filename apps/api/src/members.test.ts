@@ -167,4 +167,29 @@ run("manajemen anggota: daftar, ubah, keluarkan, dan hapus akun", () => {
     expect((await call("PATCH", `/members/${a.userId}`, admin, { role: "official" })).status).toBe(200);
     expect(await no(a.userId)).toBe(`FU-OFF-${th}-0001`);
   });
+
+  test("official, manager, dan medical staff: ditugaskan ke KU, hanya melihat siswa KU itu, dan hak akses sesuai peran", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, { ssbName: `Rbac ${uid}`, slug: `r-${uid}`, adminName: "Admin", email: `adminrb-${uid}@uji.test`, password: PASS });
+    ssbIds.push((await json(reg)).ssbId);
+    const admin = sessionOf(reg);
+    const ku1 = (await json(await call("POST", "/age-groups", admin, { name: "KU-10", minAge: 9, maxAge: 10 }))).id;
+    const ku2 = (await json(await call("POST", "/age-groups", admin, { name: "KU-12", minAge: 11, maxAge: 12 }))).id;
+    const period = (await json(await call("POST", "/periods", admin, { name: "Musim", startDate: iso(-30), endDate: iso(30) }))).id;
+    const p1 = await json(await call("POST", "/players", admin, { fullName: "Anak KU10", birthDate: "2016-04-05", ageGroupId: ku1 }));
+    await call("POST", "/players", admin, { fullName: "Anak KU12", birthDate: "2014-04-05", ageGroupId: ku2 });
+    const off = await gabung(admin, "official", "Off Rbac");
+    const mgr = await gabung(admin, "manager", "Mgr Rbac");
+    const med = await gabung(admin, "medis", "Med Rbac");
+    for (const x of [off, mgr, med]) expect((await call("POST", "/assignments", admin, { userId: x.userId, ageGroupId: ku1, periodId: period })).status).toBe(201);
+    for (const x of [off, mgr, med]) expect((await json(await call("GET", "/players", x.cookie))).map((p: any) => p.fullName)).toEqual(["Anak KU10"]);
+    const st = async (m: string, p: string, c: string, b?: unknown) => (await call(m, p, c, b)).status;
+    expect(await st("GET", "/squad", off.cookie)).toBe(200);
+    expect(await st("GET", "/squad", med.cookie)).toBe(403);
+    expect(await st("GET", `/players/${p1.id}/injuries`, med.cookie)).toBe(200);
+    expect(await st("GET", `/players/${p1.id}/injuries`, off.cookie)).toBe(403);
+    expect(await st("GET", "/invoices", mgr.cookie)).toBe(200);
+    expect(await st("GET", "/invoices", off.cookie)).toBe(403);
+    expect(await st("POST", "/players", mgr.cookie, { fullName: "X", birthDate: "2016-01-01" })).toBe(403);
+    expect(await st("GET", `/players/${p1.id}/documents`, med.cookie)).toBe(403);
+  });
 });

@@ -79,6 +79,9 @@ export default function DashboardStaf(props: { me: Me }) {
           <p class="jejak">
             <span class="ortu-chip">{props.me.active!.ssbName}</span>
             <span class="ortu-chip kuning">{roleLabel[role()]}</span>
+            <Show when={props.me.active!.staffNo}>
+              <span class="ortu-chip">ID {props.me.active!.staffNo}</span>
+            </Show>
           </p>
           <h1>Halo, {props.me.name}</h1>
           <p class="petunjuk">Ringkasan hari ini: absensi yang perlu diisi, jadwal terdekat, dan siswa yang perlu diperhatikan.</p>

@@ -36,6 +36,9 @@ export default function AppBar(props: { me: Me }) {
 
   const role = () => props.me.active?.role;
   const staf = () => ["admin_ssb", "pelatih", "korlas"].includes(role() ?? "");
+  // Official dan manager melihat jadwal, kehadiran, dan skuad; medical staff hanya siswa dan cedera.
+  const ops = () => staf() || role() === "official" || role() === "manager";
+  const medis = () => role() === "medis";
   const admin = () => role() === "admin_ssb";
   const ortu = () => role() === "orang_tua";
   const scout = () => role() === "scout";
@@ -61,10 +64,10 @@ export default function AppBar(props: { me: Me }) {
       { href: "/", label: "Beranda", ikon: "beranda", end: true },
       ...grup("Akademik", "pemain", [
         { href: "/pemain", label: ortu() ? "Anak" : "Siswa", ikon: "pemain" },
-        { href: "/kehadiran", label: "Kehadiran", ikon: "absen" },
-        staf() && { href: "/jadwal", label: "Jadwal", ikon: "kalender" },
+        !medis() && { href: "/kehadiran", label: "Kehadiran", ikon: "absen" },
+        ops() && { href: "/jadwal", label: "Jadwal", ikon: "kalender" },
         staf() && { href: "/indeks", label: "Indeks nilai", ikon: "indikator" },
-        staf() && { href: "/skuad", label: "Skuad", ikon: "indikator" },
+        ops() && { href: "/skuad", label: "Skuad", ikon: "indikator" },
         staf() && { href: "/indikator", label: "Indikator", ikon: "indikator" },
       ]),
       ...grup("Kegiatan", "kalender", [
@@ -72,7 +75,7 @@ export default function AppBar(props: { me: Me }) {
         { href: "/donasi", label: "Donasi", ikon: "kartu" },
       ]),
       ...grup("Keuangan", "kartu", [
-        (admin() || ortu()) && { href: "/spp", label: "SPP", ikon: "kartu" },
+        (admin() || ortu() || role() === "manager") && { href: "/spp", label: "SPP", ikon: "kartu" },
         admin() && { href: "/merchandise", label: "Merchandise", ikon: "kartu" },
       ]),
       ...grup("Situs dan pendaftaran", "bola", [

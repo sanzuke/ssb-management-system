@@ -20,8 +20,7 @@ export default function Beranda() {
   });
 
   // Admin, korlas, dan pelatih mendapat dashboard; orang tua mendapat portal anak.
-  const stafLain = () => ["official", "manager", "medis"].includes(me()?.active?.role ?? "");
-  const staf = () => !!me()?.active && me()!.active!.role !== "orang_tua" && !stafLain();
+  const staf = () => !!me()?.active && me()!.active!.role !== "orang_tua";
 
   return (
     <Show when={me()} fallback={<Memuat halaman />}>
@@ -47,17 +46,7 @@ export default function Beranda() {
                   <span class="ortu-chip">{me()!.active!.ssbName}</span>
                   <span class="ortu-chip kuning">{roleLabel[me()!.active!.role]}</span>
                 </p>
-                <Show when={stafLain()} fallback={<PortalOrangTua />}>
-                  <div class="panel">
-                    <div class="panel-isi">
-                      <p class="petunjuk">ID staf</p>
-                      <p>
-                        <strong>{me()!.active!.staffNo ?? "Belum ada nomor"}</strong>
-                      </p>
-                      <p class="petunjuk">Akun Anda terdaftar sebagai {roleLabel[me()!.active!.role]}. Fitur untuk peran ini menyusul; admin akademi dapat membantu bila ada keperluan.</p>
-                    </div>
-                  </div>
-                </Show>
+                <PortalOrangTua />
               </Show>
             </>
           }

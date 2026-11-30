@@ -35,7 +35,7 @@ export default function Penugasan() {
       api<Period[]>("/periods").catch(() => []),
       load(),
     ]);
-    setCoaches(u.filter((x) => x.role === "pelatih" || x.role === "korlas"));
+    setCoaches(u.filter((x) => ["pelatih", "korlas", "official", "manager", "medis"].includes(x.role)));
     setGroups(g);
     setPeriods(p);
   });
@@ -93,7 +93,7 @@ export default function Penugasan() {
             when={ready()}
             fallback={
               <p class="info">
-                Penugasan butuh minimal satu pelatih atau korlas yang sudah bergabung (lewat undangan), satu KU, dan satu periode. KU dan periode dibuat di{" "}
+                Penugasan butuh minimal satu pelatih, korlas, official, manager, atau medical staff yang sudah bergabung (lewat undangan), satu KU, dan satu periode. KU dan periode dibuat di{" "}
                 <A href="/master">Data master</A>.
               </p>
             }
@@ -106,7 +106,7 @@ export default function Penugasan() {
               </Show>
               <SelectField
                 id="anggota"
-                label="Pelatih atau korlas"
+                label="Anggota staf"
                 blank="Pilih anggota"
                 required
                 value={userId()}

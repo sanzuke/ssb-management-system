@@ -31,7 +31,7 @@ const ts = schema.trainingSession;
 /** Admin melihat semua sesi; pelatih dan korlas hanya KU yang ditugaskan pada periode yang mencakup tanggal sesi. */
 export function visibleTo(m: Member): SQL | undefined {
   if (m.role === "admin_ssb") return undefined;
-  if (m.role === "pelatih" || m.role === "korlas") {
+  if (m.role === "pelatih" || m.role === "korlas" || m.role === "official" || m.role === "manager") {
     return sql`exists (
       select 1 from coach_assignment ca join period p on p.id = ca.period_id
       where ca.user_id = ${m.userId} and ca.age_group_id = ${ts.ageGroupId} and ${ts.sessionDate} between p.start_date and p.end_date)`;

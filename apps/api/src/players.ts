@@ -610,7 +610,7 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
         await withTenant(db, m.ssbId, async (tx) => {
           const [u] = await tx.select({ role: schema.appUser.role }).from(schema.appUser).where(eq(schema.appUser.id, b.userId)).limit(1);
           if (!u) throw new HttpError(422, "member_invalid", "Anggota tidak ditemukan di SSB ini");
-          if (u.role !== "pelatih" && u.role !== "korlas") throw new HttpError(422, "member_not_coach", "Hanya pelatih atau korlas yang bisa ditugaskan");
+          if (!["pelatih", "korlas", "official", "manager", "medis"].includes(u.role)) throw new HttpError(422, "member_not_coach", "Hanya pelatih, korlas, official, manager, atau medical staff yang bisa ditugaskan");
           try {
             await tx.insert(schema.coachAssignment).values({ ssbId: m.ssbId, ...b });
           } catch (e) {
