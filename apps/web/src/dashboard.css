@@ -144,6 +144,9 @@
   outline: none;
   box-shadow: none;
 }
+.bilah-filter > .tombol.tipis {
+  white-space: nowrap;
+}
 .bilah-filter select {
   min-height: 44px;
   padding: 0 10px;
@@ -529,7 +532,7 @@
 }
 @media (min-width: 900px) {
   .bilah-filter {
-    grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)) 44px;
+    grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto 44px;
   }
   .kolom-cari {
     grid-column: auto;
