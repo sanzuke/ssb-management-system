@@ -46,8 +46,8 @@ export default function DaftarPemain() {
   const role = () => me()?.active?.role;
   const orangTua = () => role() === "orang_tua";
   const [players, { refetch: muatUlang }] = createResource(
-    () => me()?.active?.role === "admin_ssb" && tampilTerhapus(),
-    (terhapus) => api<PlayerSummary[]>(terhapus ? "/players?includeDeleted=true" : "/players"),
+    () => (me() ? { terhapus: me()!.active?.role === "admin_ssb" && tampilTerhapus() } : undefined),
+    (sumber) => api<PlayerSummary[]>(sumber?.terhapus ? "/players?includeDeleted=true" : "/players"),
   );
   const [sum] = createResource(
     () => (me() && !orangTua() ? true : null),
@@ -337,7 +337,7 @@ export default function DaftarPemain() {
                   setHalaman(1);
                 }}
               >
-                {tampilTerhapus() ? "Sembunyikan terhapus" : "Tampilkan terhapus"}
+                {tampilTerhapus() ? "Sembunyikan" : "Terhapus"}
               </button>
             </Show>
             <button
