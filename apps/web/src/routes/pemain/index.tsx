@@ -21,6 +21,9 @@ export default function DaftarPemain() {
   const [status, setStatus] = createSignal("");
   const [posisi, setPosisi] = createSignal("");
   const [halaman, setHalaman] = createSignal(1);
+  const [tampilTerhapus, setTampilTerhapus] = createSignal(false);
+  const [galatAksi, setGalatAksi] = createSignal("");
+  const [aksiSibuk, setAksiSibuk] = createSignal("");
   // Pencarian dari header atas membawa ?q=, dan dasbor membawa ?ku= (id KU, atau "none" untuk pemain
   // tanpa KU); isian halaman mengikutinya setiap kali berubah.
   const [params] = useSearchParams();
@@ -42,9 +45,9 @@ export default function DaftarPemain() {
 
   const role = () => me()?.active?.role;
   const orangTua = () => role() === "orang_tua";
-  const [players] = createResource(
-    () => me(),
-    () => api<PlayerSummary[]>("/players"),
+  const [players, { refetch: muatUlang }] = createResource(
+    () => me()?.active?.role === "admin_ssb" && tampilTerhapus(),
+    (terhapus) => api<PlayerSummary[]>(terhapus ? "/players?includeDeleted=true" : "/players"),
   );
   const [sum] = createResource(
     () => (me() && !orangTua() ? true : null),
@@ -58,6 +61,21 @@ export default function DaftarPemain() {
   );
   const info = (id: string) => ringkas()?.find((r) => r.playerId === id);
   const adminSsb = () => role() === "admin_ssb";
+  const aksi = async (id: string, method: string, path: string, pesan: string) => {
+    if (!confirm(pesan)) return;
+    setGalatAksi("");
+    setAksiSibuk(id);
+    try {
+      await api(path, { method });
+      await muatUlang();
+    } catch (e) {
+      setGalatAksi(e instanceof Error ? e.message : "Aksi gagal. Coba lagi.");
+    } finally {
+      setAksiSibuk("");
+    }
+  };
+  const hapus = (pl: PlayerSummary) => aksi(pl.id, "DELETE", "/players/" + pl.id, "Pindahkan " + pl.fullName + " ke tempat sampah? Data dan riwayatnya tetap tersimpan dan bisa dipulihkan.");
+  const pulihkan = (pl: PlayerSummary) => aksi(pl.id, "POST", "/players/" + pl.id + "/restore", "Pulihkan " + pl.fullName + " ke daftar siswa?");
 
   // Pilihan siswa untuk PDF data pertandingan (admin). Bertahan lintas halaman dan filter.
   const [dipilih, setDipilih] = createSignal<string[]>([]);
@@ -106,7 +124,8 @@ export default function DaftarPemain() {
         (!kata || p.fullName.toLowerCase().includes(kata) || (p.memberNo ?? "").toLowerCase().includes(kata)) &&
         (!ku() || (ku() === "none" ? !p.ageGroup : p.ageGroup?.id === ku())) &&
         (!status() || p.status === status()) &&
-        (!posisi() || p.position === posisi()),
+        (!posisi() || p.position === posisi()) &&
+        (tampilTerhapus() || !p.deletedAt),
     );
   });
   const jumlahHalaman = () => Math.max(1, Math.ceil(disaring().length / PER_HALAMAN));
@@ -127,7 +146,7 @@ export default function DaftarPemain() {
 
   // Ringkasan memakai seluruh pemain, tidak ikut terpengaruh filter.
   const ringkasan = createMemo(() => {
-    const semua = players() ?? [];
+    const semua = (players() ?? []).filter((p) => !p.deletedAt);
     const aktif = semua.filter((p) => p.status === "aktif").length;
     const perKu = new Map<string, number>();
     for (const p of semua) if (p.ageGroup) perKu.set(p.ageGroup.name, (perKu.get(p.ageGroup.name) ?? 0) + 1);
@@ -160,7 +179,12 @@ export default function DaftarPemain() {
     <Show when={me()} fallback={<Memuat halaman />}>
       <Title>Siswa · SSB App</Title>
       <main class="halaman lebar">
-        <Show when={players.error}>
+          <Show when={galatAksi()}>
+            <div class="peringatan" role="alert">
+              {galatAksi()}
+            </div>
+          </Show>
+          <Show when={players.error}>
           <div class="peringatan" role="alert">
             Daftar siswa tidak bisa dimuat. Muat ulang halaman.
           </div>
@@ -303,6 +327,19 @@ export default function DaftarPemain() {
               <option value="">Semua posisi</option>
               <For each={Object.entries(posisiLabel)}>{([v, l]) => <option value={v}>{l}</option>}</For>
             </select>
+            <Show when={adminSsb()}>
+              <button
+                class="tombol tipis"
+                type="button"
+                aria-pressed={tampilTerhapus()}
+                onClick={() => {
+                  setTampilTerhapus(!tampilTerhapus());
+                  setHalaman(1);
+                }}
+              >
+                {tampilTerhapus() ? "Sembunyikan terhapus" : "Tampilkan terhapus"}
+              </button>
+            </Show>
             <button
               class="tombol ikon-saja"
               type="button"
@@ -432,21 +469,36 @@ export default function DaftarPemain() {
                             </Show>
                           </td>
                           <td class="tengah" data-label="Status">
-                            <span class="status-lencana" data-status={pl.status}>
-                              {statusLabel[pl.status]}
+                            <span class="status-lencana" data-status={pl.deletedAt ? "keluar" : pl.status}>
+                              {pl.deletedAt ? "Terhapus" : statusLabel[pl.status]}
                             </span>
+                            <Show when={pl.deletedAt}>
+                              <span class="petunjuk">Dihapus {tanggal(pl.deletedAt!)}</span>
+                            </Show>
                           </td>
                           <td class="kanan">
                             <div class="aksi-tabel">
-                              <A class="ikon-aksi" href={`/pemain/${pl.id}`} aria-label={`Profil ${pl.fullName}`} title="Profil">
-                                <Ikon nama="profil" ukuran={18} />
-                              </A>
-                              <A class="ikon-aksi" href={`/nilai/${pl.id}`} aria-label={`Penilaian ${pl.fullName}`} title="Penilaian">
-                                <Ikon nama="buku" ukuran={18} />
-                              </A>
-                              <A class="ikon-aksi" href={`/kartu/${pl.id}`} aria-label={`Kartu ${pl.fullName}`} title="Kartu siswa">
-                                <Ikon nama="kartu" ukuran={18} />
-                              </A>
+                              <Show when={pl.deletedAt} fallback={<>
+                                <A class="ikon-aksi" href={`/pemain/${pl.id}`} aria-label={`Profil ${pl.fullName}`} title="Profil">
+                                  <Ikon nama="profil" ukuran={18} />
+                                </A>
+                                <A class="ikon-aksi" href={`/nilai/${pl.id}`} aria-label={`Penilaian ${pl.fullName}`} title="Penilaian">
+                                  <Ikon nama="buku" ukuran={18} />
+                                </A>
+                                <A class="ikon-aksi" href={`/kartu/${pl.id}`} aria-label={`Kartu ${pl.fullName}`} title="Kartu siswa">
+                                  <Ikon nama="kartu" ukuran={18} />
+                                </A>
+                                <Show when={adminSsb()}>
+                                  <button type="button" class="ikon-aksi bahaya" aria-label={`Hapus ${pl.fullName}`} title="Pindahkan ke tempat sampah" disabled={aksiSibuk() === pl.id} onClick={() => hapus(pl)}>
+                                    <Ikon nama="hapus" ukuran={18} />
+                                  </button>
+                                </Show>
+                              </>}
+                              >
+                                <button type="button" class="ikon-aksi" aria-label={`Pulihkan ${pl.fullName}`} title="Pulihkan siswa" disabled={aksiSibuk() === pl.id} onClick={() => pulihkan(pl)}>
+                                  <Ikon nama="ulang" ukuran={18} />
+                                </button>
+                              </Show>
                             </div>
                           </td>
                         </tr>

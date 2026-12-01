@@ -234,6 +234,8 @@ export const player = pgTable(
     jerseySize: text("jersey_size"),
     shoeSize: real("shoe_size"),
     createdAt: createdAt(),
+    /** Soft delete: kosong berarti siswa masih tampil; diisi bila admin memindahkannya ke tempat sampah. */
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [
     unique("player_ssb_id").on(t.ssbId, t.id),

@@ -77,10 +77,11 @@ export function feeRoutes(db: Db, opts: { secret: string; notifier: Notifier }) 
           ageGroup: schema.ageGroup.name,
         })
         .from(I)
-        .innerJoin(schema.player, and(eq(schema.player.ssbId, I.ssbId), eq(schema.player.id, I.playerId)))
+        .innerJoin(schema.player, and(eq(schema.player.ssbId, I.ssbId), eq(schema.player.id, I.playerId), isNull(schema.player.deletedAt)))
         .leftJoin(schema.ageGroup, and(eq(schema.ageGroup.ssbId, schema.player.ssbId), eq(schema.ageGroup.id, schema.player.ageGroupId)))
         .where(
           and(
+            isNull(schema.player.deletedAt),
             member.role === "orang_tua" ? visibleTo(member as never) : undefined,
             filter.month ? eq(I.month, `${filter.month}-01`) : undefined,
             filter.playerId ? eq(I.playerId, filter.playerId) : undefined,
@@ -152,7 +153,7 @@ export function feeRoutes(db: Db, opts: { secret: string; notifier: Notifier }) 
               activePlayers: sql<number>`count(${schema.player.id}) filter (where ${schema.player.status} = 'aktif')::int`,
             })
             .from(schema.ageGroup)
-            .leftJoin(schema.player, and(eq(schema.player.ssbId, schema.ageGroup.ssbId), eq(schema.player.ageGroupId, schema.ageGroup.id)))
+            .leftJoin(schema.player, and(eq(schema.player.ssbId, schema.ageGroup.ssbId), eq(schema.player.ageGroupId, schema.ageGroup.id), isNull(schema.player.deletedAt)))
             .groupBy(schema.ageGroup.id)
             .orderBy(asc(schema.ageGroup.minAge), asc(schema.ageGroup.name)),
         );
@@ -195,7 +196,7 @@ export function feeRoutes(db: Db, opts: { secret: string; notifier: Notifier }) 
               schema.playerFeeOverride,
               and(eq(schema.playerFeeOverride.ssbId, schema.player.ssbId), eq(schema.playerFeeOverride.playerId, schema.player.id)),
             )
-            .where(eq(schema.player.status, "aktif"));
+            .where(and(eq(schema.player.status, "aktif"), isNull(schema.player.deletedAt)))
           // Tarif khusus menggantikan tarif KU, termasuk 0 yang berarti tidak ditagih.
           const tarif = aktif.map((p) => ({ id: p.id, fee: p.khusus ?? p.fee }));
           const bertarif = tarif.filter((p): p is { id: string; fee: number } => p.fee !== null && p.fee > 0);
@@ -480,7 +481,7 @@ export function feeRoutes(db: Db, opts: { secret: string; notifier: Notifier }) 
               schema.playerFeeOverride,
               and(eq(schema.playerFeeOverride.ssbId, schema.player.ssbId), eq(schema.playerFeeOverride.playerId, schema.player.id)),
             )
-            .where(and(eq(schema.player.ssbId, m.ssbId), eq(schema.player.id, inv.playerId)))
+            .where(and(eq(schema.player.ssbId, m.ssbId), eq(schema.player.id, inv.playerId), isNull(schema.player.deletedAt)))
             .limit(1);
           const fee = tarif?.khusus ?? tarif?.fee ?? null;
           if (fee === null || fee <= 0) return "tanpaTarif" as const;

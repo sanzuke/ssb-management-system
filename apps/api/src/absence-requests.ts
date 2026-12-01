@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import { absenceRequestInputSchema, type AbsenceKind, type GuardianAbsenceRequest, type SessionAbsenceRequest } from "@ssb/shared";
 import { HttpError } from "./errors";
@@ -37,7 +37,7 @@ const rows = (tx: Tx) =>
     .from(A)
     .innerJoin(ts, and(eq(ts.ssbId, A.ssbId), eq(ts.id, A.sessionId)))
     .innerJoin(schema.ageGroup, and(eq(schema.ageGroup.ssbId, ts.ssbId), eq(schema.ageGroup.id, ts.ageGroupId)))
-    .innerJoin(schema.player, and(eq(schema.player.ssbId, A.ssbId), eq(schema.player.id, A.playerId)));
+    .innerJoin(schema.player, and(eq(schema.player.ssbId, A.ssbId), eq(schema.player.id, A.playerId), isNull(schema.player.deletedAt)));
 
 interface Row {
   id: string;
@@ -84,7 +84,7 @@ export function absenceRequestRoutes(db: Db, opts: { notifier: Notifier }) {
           .select({ id: schema.player.id, name: schema.player.fullName, ageGroupId: schema.player.ageGroupId })
           .from(schema.playerGuardian)
           .innerJoin(schema.player, and(eq(schema.player.ssbId, schema.playerGuardian.ssbId), eq(schema.player.id, schema.playerGuardian.playerId)))
-          .where(and(eq(schema.playerGuardian.userId, m.userId), eq(schema.playerGuardian.playerId, b.playerId)))
+          .where(and(eq(schema.playerGuardian.userId, m.userId), eq(schema.playerGuardian.playerId, b.playerId), isNull(schema.player.deletedAt)))
           .limit(1);
         if (!child) throw new HttpError(404, "not_found", "Siswa tidak ditemukan");
         const [s] = await tx.select({ id: ts.id, ageGroupId: ts.ageGroupId, sessionDate: ts.sessionDate }).from(ts).where(eq(ts.id, b.sessionId)).limit(1);

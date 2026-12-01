@@ -60,6 +60,7 @@ Rentang usia KU tidak boleh tumpang tindih dalam satu SSB: dicek di API dalam tr
 - `player_history` mencatat perubahan KU dan status (label terbaca saat itu, siapa, kapan).
 - Batas data per role ditegakkan di query (`visibleTo` di `apps/api/src/players.ts`): admin semua; pelatih dan korlas hanya KU yang ditugaskan di periode yang tanggalnya mencakup hari ini; orang tua hanya anaknya. Di luar batas dijawab 404, bukan 403, supaya keberadaan pemain tidak bocor.
 - Ubah pemain (PATCH) mengganti seluruh isian; klien mengirim formulir lengkap.
+- Soft delete (migrasi 0045): `player.deleted_at` (timestamp with time zone, nullable). `DELETE /players/:id` (izin `player.write`, admin) mengisi kolom itu dan mengembalikan ringkasan siswa; baris dan semua data terkait tetap ada. `POST /players/:id/restore` mengosongkannya (404 bila siswa tidak ada, 409 bila sudah aktif). Siswa terhapus disembunyikan oleh `visibleTo` dari semua daftar dan fitur (detail, absensi, skuad, penilaian, cedera, berkas, SPP, talenta, rapor, portal orang tua, dan turunannya); detail serta endpoint turunannya menjawab 404. Hanya admin yang bisa melihatnya lewat `GET /players?includeDeleted=true` (semua) atau `?deleted=true` (hanya yang terhapus); untuk peran lain kedua parameter diabaikan. Soft delete berbeda dan reversibel, tidak mengubah status `keluar`/`cuti`.
 
 ## Jadwal dan absensi
 

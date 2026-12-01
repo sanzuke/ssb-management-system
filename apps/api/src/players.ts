@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import {
   assignmentInputSchema,
@@ -45,15 +45,23 @@ function duplicateOf(e: unknown): HttpError | null {
 /**
  * Batas data siswa per role. Admin melihat semua; pelatih dan korlas hanya siswa di KU yang
  * ditugaskan pada periode yang sedang berjalan; orang tua hanya anaknya. Selain ini, RLS membatasi ke SSB.
+ * Siswa yang dihapus lunak disembunyikan dari semua batas, kecuali admin yang meminta daftar terhapus.
  */
-export function visibleTo(m: Member): SQL | undefined {
-  if (m.role === "admin_ssb") return undefined;
-  if (m.role === "orang_tua") {
-    return sql`${schema.player.id} in (select player_id from player_guardian where user_id = ${m.userId})`;
-  }
-  return sql`${schema.player.ageGroupId} in (
-    select ca.age_group_id from coach_assignment ca join period p on p.id = ca.period_id
-    where ca.user_id = ${m.userId} and current_date between p.start_date and p.end_date)`;
+export function visibleTo(m: Member, opts?: { includeDeleted?: boolean; deletedOnly?: boolean }): SQL {
+  const admin = m.role === "admin_ssb";
+  const scope = admin
+    ? undefined
+    : m.role === "orang_tua"
+      ? sql`${schema.player.id} in (select player_id from player_guardian where user_id = ${m.userId})`
+      : sql`${schema.player.ageGroupId} in (
+          select ca.age_group_id from coach_assignment ca join period p on p.id = ca.period_id
+          where ca.user_id = ${m.userId} and current_date between p.start_date and p.end_date)`;
+  const deletion = admin && opts?.deletedOnly
+    ? isNotNull(schema.player.deletedAt)
+    : !(admin && opts?.includeDeleted)
+      ? isNull(schema.player.deletedAt)
+      : undefined;
+  return and(scope, deletion)!;
 }
 
 const playerCols = {
@@ -80,6 +88,7 @@ const playerCols = {
   jerseyNo: schema.player.jerseyNo,
   jerseySize: schema.player.jerseySize,
   shoeSize: schema.player.shoeSize,
+  deletedAt: schema.player.deletedAt,
 };
 const toExtra = (r: Omit<PlayerExtra, "documentStatus" | "motherPhotoV"> & { documentStatus: string; motherPhotoKey: string | null }): PlayerExtra => ({
   nisn: r.nisn,
@@ -151,6 +160,7 @@ const toSummary = (r: {
   ageGroupId: string | null;
   ageGroupName: string | null;
   photoKey: string | null;
+  deletedAt?: Date | null;
 }): PlayerSummary => ({
   id: r.id,
   memberNo: r.memberNo,
@@ -161,6 +171,7 @@ const toSummary = (r: {
   status: r.status,
   ageGroup: r.ageGroupId ? { id: r.ageGroupId, name: r.ageGroupName! } : null,
   photoV: photoVersion(r.photoKey),
+  deletedAt: r.deletedAt?.toISOString() ?? null,
 });
 
 const selectPlayers = (tx: Tx) =>
@@ -186,12 +197,15 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
         const q = c.req.query("q")?.trim();
         const ku = c.req.query("ageGroupId");
         const st = c.req.query("status");
+        const admin = m.role === "admin_ssb";
+        const includeDeleted = admin && c.req.query("includeDeleted") === "true";
+        const deletedOnly = admin && c.req.query("deleted") === "true";
         if (st && !playerStatusSchema.safeParse(st).success) throw new HttpError(400, "bad_request", "Status tidak dikenal");
         const rows = await withTenant(db, m.ssbId, (tx) =>
           selectPlayers(tx)
             .where(
               and(
-                visibleTo(m),
+                visibleTo(m, { includeDeleted, deletedOnly }),
                 q ? ilike(schema.player.fullName, `%${q.replace(/[%_\\]/g, "\\$&")}%`) : undefined,
                 ku && UUID.test(ku) ? eq(schema.player.ageGroupId, ku) : ku ? sql`false` : undefined,
                 st ? eq(schema.player.status, st as "aktif") : undefined,
@@ -361,7 +375,7 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
         const b = c.req.valid("json");
         try {
           const found = await withTenant(db, m.ssbId, async (tx) => {
-            const [cur] = await tx.select().from(schema.player).where(eq(schema.player.id, id)).for("update").limit(1);
+            const [cur] = await tx.select().from(schema.player).where(and(eq(schema.player.id, id), isNull(schema.player.deletedAt))).for("update").limit(1);
             if (!cur) return false;
             const nextKu = b.ageGroupId ?? null;
             const log: { field: string; from: string | null; to: string | null }[] = [];
@@ -397,13 +411,55 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
         return c.json(toSummary(row!));
       })
 
+      // Soft delete: siswa tetap di database beserta seluruh datanya, hanya disembunyikan dari semua daftar dan fitur.
+      .delete("/players/:id", requirePermission("player.write"), async (c) => {
+        const m = ctx(c);
+        const id = uuidOr404(c.req.param("id"), "Siswa");
+        const row = await withTenant(db, m.ssbId, async (tx) => {
+          const [cur] = await tx
+            .select({ id: schema.player.id, deletedAt: schema.player.deletedAt })
+            .from(schema.player)
+            .where(eq(schema.player.id, id))
+            .for("update")
+            .limit(1);
+          if (!cur || cur.deletedAt) return null;
+          await tx.update(schema.player).set({ deletedAt: new Date() }).where(eq(schema.player.id, id));
+          const [updated] = await selectPlayers(tx).where(eq(schema.player.id, id)).limit(1);
+          return updated ? toSummary(updated) : null;
+        });
+        if (!row) throw notFound("Siswa");
+        return c.json(row);
+      })
+
+      // Pulihkan siswa dari tempat sampah; semua data lamanya kembali tampil seperti sebelum dihapus.
+      .post("/players/:id/restore", requirePermission("player.write"), async (c) => {
+        const m = ctx(c);
+        const id = uuidOr404(c.req.param("id"), "Siswa");
+        const out = await withTenant(db, m.ssbId, async (tx) => {
+          const [cur] = await tx
+            .select({ id: schema.player.id, deletedAt: schema.player.deletedAt })
+            .from(schema.player)
+            .where(eq(schema.player.id, id))
+            .for("update")
+            .limit(1);
+          if (!cur) return "missing" as const;
+          if (!cur.deletedAt) return "active" as const;
+          await tx.update(schema.player).set({ deletedAt: null }).where(eq(schema.player.id, id));
+          const [updated] = await selectPlayers(tx).where(eq(schema.player.id, id)).limit(1);
+          return updated ? toSummary(updated) : ("missing" as const);
+        });
+        if (out === "missing") throw notFound("Siswa");
+        if (out === "active") throw new HttpError(409, "already_active", "Siswa sudah aktif");
+        return c.json(out);
+      })
+
       // ---- Orang tua siswa ----
       .post("/players/:id/guardians", requirePermission("player.write"), zv("json", guardianInputSchema), async (c) => {
         const m = ctx(c);
         const id = uuidOr404(c.req.param("id"), "Siswa");
         const b = c.req.valid("json");
         await withTenant(db, m.ssbId, async (tx) => {
-          const [p] = await tx.select({ id: schema.player.id }).from(schema.player).where(eq(schema.player.id, id)).limit(1);
+          const [p] = await tx.select({ id: schema.player.id }).from(schema.player).where(and(eq(schema.player.id, id), isNull(schema.player.deletedAt))).limit(1);
           if (!p) throw notFound("Siswa");
           const [u] = await tx.select({ role: schema.appUser.role }).from(schema.appUser).where(eq(schema.appUser.id, b.userId)).limit(1);
           if (!u) throw new HttpError(422, "member_invalid", "Anggota tidak ditemukan di SSB ini");
@@ -421,12 +477,14 @@ export function playerRoutes(db: Db, opts: { uploadDir: string }) {
         const m = ctx(c);
         const id = uuidOr404(c.req.param("id"), "Siswa");
         const userId = uuidOr404(c.req.param("userId"), "Orang tua");
-        const rows = await withTenant(db, m.ssbId, (tx) =>
-          tx
+        const rows = await withTenant(db, m.ssbId, async (tx) => {
+          const [p] = await tx.select({ id: schema.player.id }).from(schema.player).where(and(eq(schema.player.id, id), isNull(schema.player.deletedAt))).limit(1);
+          if (!p) throw notFound("Siswa");
+          return tx
             .delete(schema.playerGuardian)
             .where(and(eq(schema.playerGuardian.playerId, id), eq(schema.playerGuardian.userId, userId)))
-            .returning({ id: schema.playerGuardian.playerId }),
-        );
+            .returning({ id: schema.playerGuardian.playerId });
+        });
         if (rows.length === 0) throw notFound("Hubungan orang tua");
         return c.body(null, 204);
       })

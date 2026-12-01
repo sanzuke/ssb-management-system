@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import {
   attendanceInputSchema,
@@ -81,7 +81,7 @@ async function query(tx: Tx, where: SQL | undefined): Promise<TrainingSession[]>
   const active = await tx
     .select({ kuId: schema.player.ageGroupId, n: sql<number>`count(*)::int` })
     .from(schema.player)
-    .where(and(inArray(schema.player.ageGroupId, kuIds), eq(schema.player.status, "aktif")))
+    .where(and(inArray(schema.player.ageGroupId, kuIds), eq(schema.player.status, "aktif"), isNull(schema.player.deletedAt)))
     .groupBy(schema.player.ageGroupId);
   const activeBy = new Map(active.map((a) => [a.kuId, a.n]));
   return rows.map((r) => {
@@ -135,7 +135,7 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
       })
       .from(schema.player)
       .leftJoin(schema.attendance, and(eq(schema.attendance.playerId, schema.player.id), eq(schema.attendance.sessionId, id)))
-      .where(eq(schema.player.ageGroupId, s.ageGroup.id))
+      .where(and(eq(schema.player.ageGroupId, s.ageGroup.id), isNull(schema.player.deletedAt)))
       .orderBy(asc(schema.player.fullName));
     // Siswa tidak aktif hanya tampil bila sudah punya catatan absensi di sesi ini.
     const marks = await activeInjuries(
@@ -499,7 +499,7 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
             .innerJoin(schema.ageGroup, and(eq(schema.ageGroup.ssbId, ts.ssbId), eq(schema.ageGroup.id, ts.ageGroupId)))
             .leftJoin(schema.location, and(eq(schema.location.ssbId, ts.ssbId), eq(schema.location.id, ts.locationId)))
             .leftJoin(schema.attendance, and(eq(schema.attendance.sessionId, ts.id), eq(schema.attendance.playerId, schema.player.id)))
-            .where(and(eq(schema.playerGuardian.userId, m.userId), gte(ts.sessionDate, from), lte(ts.sessionDate, to)))
+            .where(and(eq(schema.playerGuardian.userId, m.userId), gte(ts.sessionDate, from), lte(ts.sessionDate, to), isNull(schema.player.deletedAt)))
             .orderBy(asc(ts.sessionDate), asc(ts.startTime), asc(schema.player.fullName))
             .limit(300),
         );
@@ -539,7 +539,7 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
           const inGroup = await tx
             .select({ id: schema.player.id })
             .from(schema.player)
-            .where(and(eq(schema.player.ageGroupId, cur.session.ageGroup.id), inArray(schema.player.id, ids)));
+            .where(and(eq(schema.player.ageGroupId, cur.session.ageGroup.id), inArray(schema.player.id, ids), isNull(schema.player.deletedAt)))
           if (inGroup.length !== ids.length) throw new HttpError(422, "player_not_in_group", "Ada siswa yang bukan anggota KU sesi ini");
           for (const e of entries) {
             await tx

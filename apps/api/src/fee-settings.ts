@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema, withTenant, type Db } from "@ssb/db";
 import {
@@ -98,7 +98,7 @@ export function feeSettingRoutes(db: Db) {
               note: schema.playerFeeOverride.note,
             })
             .from(schema.playerFeeOverride)
-            .innerJoin(schema.player, and(eq(schema.player.ssbId, schema.playerFeeOverride.ssbId), eq(schema.player.id, schema.playerFeeOverride.playerId)))
+            .innerJoin(schema.player, and(eq(schema.player.ssbId, schema.playerFeeOverride.ssbId), eq(schema.player.id, schema.playerFeeOverride.playerId), isNull(schema.player.deletedAt)))
             .leftJoin(schema.ageGroup, and(eq(schema.ageGroup.ssbId, schema.player.ssbId), eq(schema.ageGroup.id, schema.player.ageGroupId)))
             .orderBy(asc(schema.player.fullName));
           return out;
@@ -116,7 +116,7 @@ export function feeSettingRoutes(db: Db) {
           const [p] = await tx
             .select({ id: schema.player.id })
             .from(schema.player)
-            .where(and(eq(schema.player.ssbId, m.ssbId), eq(schema.player.id, playerId)))
+            .where(and(eq(schema.player.ssbId, m.ssbId), eq(schema.player.id, playerId), isNull(schema.player.deletedAt)))
             .limit(1);
           if (!p) return false;
           await tx
@@ -137,12 +137,14 @@ export function feeSettingRoutes(db: Db) {
         const m = c.get("auth")!.member!;
         const playerId = c.req.param("playerId");
         if (!UUID.test(playerId)) throw notFound("Tarif khusus");
-        const del = await withTenant(db, m.ssbId, (tx) =>
-          tx
+        const del = await withTenant(db, m.ssbId, async (tx) => {
+          const [p] = await tx.select({ id: schema.player.id }).from(schema.player).where(and(eq(schema.player.id, playerId), isNull(schema.player.deletedAt))).limit(1);
+          if (!p) throw notFound("Siswa");
+          return tx
             .delete(schema.playerFeeOverride)
             .where(and(eq(schema.playerFeeOverride.ssbId, m.ssbId), eq(schema.playerFeeOverride.playerId, playerId)))
-            .returning({ playerId: schema.playerFeeOverride.playerId }),
-        );
+            .returning({ playerId: schema.playerFeeOverride.playerId });
+        });
         if (del.length === 0) throw notFound("Tarif khusus");
         return c.body(null, 204);
       })

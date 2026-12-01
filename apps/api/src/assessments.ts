@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import {
   assessmentAspects,
@@ -145,7 +145,7 @@ export function assessmentRoutes(db: Db, opts: { notifier: Notifier; uploadDir: 
       const [pl] = await tx
         .select({ fullName: schema.player.fullName, photoKey: schema.player.photoKey })
         .from(schema.player)
-        .where(eq(schema.player.id, playerId))
+        .where(and(eq(schema.player.id, playerId), isNull(schema.player.deletedAt)))
         .limit(1);
       const [s] = await tx
         .select({ name: schema.ssb.name, city: schema.ssb.city, province: schema.ssb.province, logoKey: schema.ssb.logoKey })

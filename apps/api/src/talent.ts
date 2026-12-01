@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import {
@@ -46,7 +46,7 @@ const umur = (birthDate: string) => {
 };
 
 /** Siswa yang tampil ke pemandu bakat: aktif, orang tua sudah setuju, dan admin sudah menerbitkan. */
-const tampil = and(isNotNull(T.consentAt), isNotNull(T.publishedAt), eq(P.status, "aktif"));
+const tampil = and(isNotNull(T.consentAt), isNotNull(T.publishedAt), eq(P.status, "aktif"), isNull(P.deletedAt));
 
 const statusOf = (t: typeof T.$inferSelect | undefined): PlayerTalentStatus => ({
   consent: !!t?.consentAt,
@@ -183,7 +183,7 @@ export function talentRoutes(db: Db, opts: { uploadDir: string; notifier: Notifi
             .from(schema.scoutInterest)
             .innerJoin(schema.appUser, and(eq(schema.appUser.ssbId, schema.scoutInterest.ssbId), eq(schema.appUser.id, schema.scoutInterest.scoutUserId)))
             .innerJoin(schema.scoutProfile, and(eq(schema.scoutProfile.ssbId, schema.appUser.ssbId), eq(schema.scoutProfile.userId, schema.appUser.id)))
-            .innerJoin(P, and(eq(P.ssbId, schema.scoutInterest.ssbId), eq(P.id, schema.scoutInterest.playerId)))
+            .innerJoin(P, and(eq(P.ssbId, schema.scoutInterest.ssbId), eq(P.id, schema.scoutInterest.playerId), isNull(P.deletedAt)))
             .orderBy(desc(schema.scoutInterest.createdAt))
             .limit(200),
         );
@@ -249,7 +249,7 @@ export function talentRoutes(db: Db, opts: { uploadDir: string; notifier: Notifi
         const id = idOf(c.req.param("id"), "Siswa");
         const b = c.req.valid("json");
         const out = await withTenant(db, m.ssbId, async (tx) => {
-          const [p] = await tx.select({ id: P.id }).from(P).where(eq(P.id, id)).limit(1);
+          const [p] = await tx.select({ id: P.id }).from(P).where(and(eq(P.id, id), isNull(P.deletedAt))).limit(1);
           if (!p) throw notFound("Siswa");
           const [cur] = await tx.select().from(T).where(eq(T.playerId, id)).limit(1);
           if (b.published && !cur?.consentAt) throw new HttpError(409, "consent_required", "Orang tua belum menyetujui anaknya tampil di daftar talenta");

@@ -436,6 +436,8 @@ export type PlayerSummary = {
   ageGroup: { id: string; name: string } | null;
   /** Versi foto; null bila belum ada. Dipakai untuk URL `/players/:id/photo?v=<versi>`. */
   photoV: string | null;
+  /** Waktu soft delete (ISO); null bila siswa aktif. Hanya admin yang bisa melihat siswa terhapus. */
+  deletedAt: string | null;
 };
 /** Data lengkap siswa selain ringkasan; hanya ada di detail siswa. */
 export type PlayerExtra = {

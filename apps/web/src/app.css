@@ -1986,3 +1986,8 @@ a {
   flex: 1;
   min-width: 0;
 }
+
+.ikon-aksi.bahaya:hover {
+  background: var(--merah-muda);
+  color: var(--merah);
+}

@@ -1,6 +1,6 @@
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import { pushDeviceRemoveSchema, pushDeviceSchema } from "@ssb/shared";
@@ -166,7 +166,7 @@ const guardianLinks = (tx: Tx) =>
   tx
     .select({ accountId: schema.appUser.accountId, playerId: schema.player.id, playerName: schema.player.fullName })
     .from(schema.playerGuardian)
-    .innerJoin(schema.player, and(eq(schema.player.ssbId, schema.playerGuardian.ssbId), eq(schema.player.id, schema.playerGuardian.playerId)))
+    .innerJoin(schema.player, and(eq(schema.player.ssbId, schema.playerGuardian.ssbId), eq(schema.player.id, schema.playerGuardian.playerId), isNull(schema.player.deletedAt)))
     .innerJoin(schema.appUser, and(eq(schema.appUser.ssbId, schema.playerGuardian.ssbId), eq(schema.appUser.id, schema.playerGuardian.userId)));
 
 /**

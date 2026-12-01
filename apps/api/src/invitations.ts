@@ -41,7 +41,7 @@ export function invitationRoutes(db: Db, opts: { secureCookie: boolean; webUrl: 
               acceptedAt: schema.invitation.acceptedAt,
             })
             .from(schema.invitation)
-            .leftJoin(schema.player, sql`${schema.player.ssbId} = ${schema.invitation.ssbId} and ${schema.player.id} = ${schema.invitation.playerId}`)
+            .leftJoin(schema.player, sql`${schema.player.ssbId} = ${schema.invitation.ssbId} and ${schema.player.id} = ${schema.invitation.playerId} and ${schema.player.deletedAt} is null`)
             .leftJoin(schema.appUser, sql`${schema.appUser.ssbId} = ${schema.invitation.ssbId} and ${schema.appUser.id} = ${schema.invitation.createdBy}`)
             .orderBy(desc(schema.invitation.createdAt))
             .limit(200),
