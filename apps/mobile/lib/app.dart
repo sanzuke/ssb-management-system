@@ -10,6 +10,7 @@ import 'features/platform/push_service.dart';
 import 'features/auth/login_page.dart';
 import 'features/auth/select_ssb_page.dart';
 import 'features/coach/attendance_page.dart';
+import 'features/coach/coach_attendance_page.dart';
 import 'features/extras/routes.dart';
 import 'features/players/routes.dart';
 import 'features/shell/home_shell.dart';
@@ -32,6 +33,7 @@ GoRouter buildRouter(SessionController session) => GoRouter(
         GoRoute(path: '/pilih-ssb', builder: (_, _) => const SelectSsbPage()),
         GoRoute(path: '/', builder: (_, s) => HomeShell(tab: s.uri.queryParameters['tab'])),
         GoRoute(path: '/absensi/:id', builder: (_, s) => AttendancePage(sessionId: s.pathParameters['id']!)),
+        GoRoute(path: '/absensi-pelatih/:id', builder: (_, s) => CoachAttendancePage(sessionId: s.pathParameters['id']!)),
         ...playersRoutes,
         ...extrasRoutes,
       ],

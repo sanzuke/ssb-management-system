@@ -2,6 +2,7 @@ import { bodyPartLabel } from "@ssb/shared/injuries";
 import { A, useNavigate, useParams } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import AbsensiPelatih from "~/components/AbsensiPelatih";
 import Ikon from "~/components/Ikon";
 import Memuat from "~/components/Memuat";
 import Kerangka from "~/components/Kerangka";
@@ -28,6 +29,7 @@ export default function Absensi() {
   const [marks, setMarks] = createSignal<Record<string, AttendanceStatus>>({});
   const [dirty, setDirty] = createSignal(false);
   const [saved, setSaved] = createSignal(false);
+  const [tab, setTab] = createSignal<"siswa" | "pelatih">("siswa");
 
   const apply = (r: AttendanceRoster) => {
     setRoster(r);
@@ -106,6 +108,11 @@ export default function Absensi() {
               {roster()!.session.startTime ? `, jam ${roster()!.session.startTime}` : ""}
               {roster()!.session.location ? `, ${roster()!.session.location!.name}` : ""}
             </p>
+            <div class="tab-periode" role="group" aria-label="Jenis absensi">
+              <button type="button" aria-pressed={tab() === "siswa"} onClick={() => setTab("siswa")}>Siswa</button>
+              <button type="button" aria-pressed={tab() === "pelatih"} onClick={() => setTab("pelatih")}>Pelatih dan staf</button>
+            </div>
+            <Show when={tab() === "siswa"}>
             <dl class="rekap-absen" aria-label="Ringkasan absensi">
               <For each={pilihan}>
                 {(o) => (
@@ -202,6 +209,14 @@ export default function Absensi() {
                   {form.busy() ? "Menyimpan…" : "Simpan absensi"}
                 </button>
               </div>
+            </Show>
+            </Show>
+            <Show when={tab() === "pelatih"}>
+              <AbsensiPelatih
+                sessionId={p.id}
+                userId={me()!.active!.userId}
+                bisaSemua={me()!.active!.role === "admin_ssb"}
+              />
             </Show>
             <p class="tautan-bawah">
               <A href="/jadwal">Kembali ke jadwal</A>

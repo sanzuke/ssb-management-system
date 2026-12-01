@@ -22,6 +22,8 @@ Endpoint dijaga dengan `requirePermission(<izin>)`. Pembatasan data per baris (p
 | `document.write` | Mengunggah, mengganti, dan menghapus berkas siswa (orang tua: anaknya) | ya | - | - | ya | - | - | - | - |
 | `attendance.record` | Mencatat absensi latihan | ya | ya | ya | - | - | - | ya | - |
 | `attendance.read` | Melihat absensi (orang tua: anaknya) | ya | ya | ya | ya | - | ya | ya | - |
+| `coach_attendance.read` | Melihat absensi pelatih dan staf yang ditugaskan ke KU sesi | ya | ya | ya | - | - | ya | ya | ya |
+| `coach_attendance.record` | Mencatat dan mengoreksi absensi pelatih (pelatih: hanya dirinya sendiri) | ya | ya | - | - | - | - | - | - |
 | `assessment.write` | Mengisi penilaian siswa dan rencana pengembangannya | ya | ya | - | - | - | - | - | - |
 | `assessment.read` | Melihat penilaian dan rencana pengembangan (orang tua: anaknya, setelah terbit) | ya | ya | ya | ya | - | - | - | - |
 | `squad.read` | Melihat tabel skuad: rating, enam aspek, dan tren seluruh siswa yang boleh dilihat (pelatih dan korlas: KU yang ditugaskan), termasuk penilaian yang belum terbit | ya | ya | ya | - | - | ya | ya | - |

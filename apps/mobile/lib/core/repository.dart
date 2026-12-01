@@ -24,6 +24,18 @@ class Repository {
     return AttendanceRoster.fromJson(await api.put('/sessions/$sessionId/attendance', {'entries': entries}) as Map<String, dynamic>);
   }
 
+  Future<CoachAttendanceRoster> coachRoster(String sessionId) async =>
+      CoachAttendanceRoster.fromJson(await api.get('/sessions/$sessionId/coach-attendance') as Map<String, dynamic>);
+
+  Future<CoachAttendanceRoster> saveCoachAttendance(String sessionId, Map<String, AttendanceStatus> marks, {Map<String, String?> notes = const {}}) async {
+    final entries = [
+      for (final e in marks.entries) {'userId': e.key, 'status': e.value.wire, 'note': notes[e.key]},
+    ];
+    return CoachAttendanceRoster.fromJson(
+      await api.put('/sessions/$sessionId/coach-attendance', {'entries': entries}) as Map<String, dynamic>,
+    );
+  }
+
   Future<List<PlayerSummary>> players() async => _list(await api.get('/players'), PlayerSummary.fromJson);
 
   Future<List<GuardianSession>> guardianSessions() async => _list(await api.get('/guardian/sessions'), GuardianSession.fromJson);

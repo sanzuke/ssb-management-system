@@ -144,6 +144,42 @@ class AttendanceRoster {
   final List<RosterPlayer> players;
 }
 
+class CoachAttendanceRow {
+  CoachAttendanceRow({required this.userId, required this.name, required this.role, required this.staffNo, required this.status, required this.note});
+
+  factory CoachAttendanceRow.fromJson(Map<String, dynamic> j) => CoachAttendanceRow(
+        userId: j['userId'] as String,
+        name: j['name'] as String,
+        role: j['role'] as String,
+        staffNo: j['staffNo'] as String?,
+        status: AttendanceStatus.parse(j['status'] as String?),
+        note: j['note'] as String?,
+      );
+
+  final String userId;
+  final String name;
+  final String role;
+  final String? staffNo;
+  final AttendanceStatus? status;
+  final String? note;
+}
+
+class CoachAttendanceRoster {
+  CoachAttendanceRoster({required this.sessionDate, required this.startTime, required this.ageGroup, required this.rows});
+
+  factory CoachAttendanceRoster.fromJson(Map<String, dynamic> j) => CoachAttendanceRoster(
+        sessionDate: j['session']['sessionDate'] as String,
+        startTime: j['session']['startTime'] as String?,
+        ageGroup: NamedRef.from(j['session']['ageGroup'])!,
+        rows: [for (final r in j['rows'] as List) CoachAttendanceRow.fromJson(r as Map<String, dynamic>)],
+      );
+
+  final String sessionDate;
+  final String? startTime;
+  final NamedRef ageGroup;
+  final List<CoachAttendanceRow> rows;
+}
+
 class PlayerSummary {
   PlayerSummary({required this.id, required this.fullName, required this.memberNo, required this.birthDate, required this.position, required this.ageGroup, required this.photoV});
 

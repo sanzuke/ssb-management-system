@@ -3,10 +3,12 @@ import { and, asc, desc, eq, gte, inArray, lte, sql, type SQL } from "drizzle-or
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import {
   attendanceInputSchema,
+  coachAttendanceInputSchema,
   sessionCreateSchema,
   sessionInputSchema,
   type AttendanceRoster,
   type AttendanceSummary,
+  type CoachAttendanceRoster,
   type GuardianSession,
   type PlayerAttendance,
   type TrainingSession,
@@ -27,11 +29,12 @@ const MAX_REPEAT = 100;
 const notFound = () => new HttpError(404, "not_found", "Sesi tidak ditemukan");
 const isFk = (e: unknown) => (e as { code?: string })?.code === "23503" || (e as { cause?: { code?: string } })?.cause?.code === "23503";
 const ts = schema.trainingSession;
+const coachAtt = schema.coachAttendance;
 
-/** Admin melihat semua sesi; pelatih dan korlas hanya KU yang ditugaskan pada periode yang mencakup tanggal sesi. */
+/** Admin melihat semua sesi; staf yang ditugaskan (pelatih, korlas, official, manager, medis) hanya KU pada periode yang mencakup tanggal sesi. */
 export function visibleTo(m: Member): SQL | undefined {
   if (m.role === "admin_ssb") return undefined;
-  if (m.role === "pelatih" || m.role === "korlas" || m.role === "official" || m.role === "manager") {
+  if (m.role === "pelatih" || m.role === "korlas" || m.role === "official" || m.role === "manager" || m.role === "medis") {
     return sql`exists (
       select 1 from coach_assignment ca join period p on p.id = ca.period_id
       where ca.user_id = ${m.userId} and ca.age_group_id = ${ts.ageGroupId} and ${ts.sessionDate} between p.start_date and p.end_date)`;
@@ -144,6 +147,54 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
       players: players
         .filter((p) => p.playerStatus === "aktif" || p.status)
         .map(({ playerStatus: _x, ...p }) => ({ ...p, injury: marks.get(p.playerId) ?? null })),
+    };
+  };
+
+  /** Staf yang ditugaskan ke KU sesi pada periode yang mencakup tanggal sesi, lengkap dengan absensinya. */
+  const coachRosterOf = async (tx: Tx, s: TrainingSession): Promise<CoachAttendanceRoster> => {
+    const assigned = await tx
+      .select({
+        userId: schema.coachAssignment.userId,
+        name: schema.appUser.name,
+        role: schema.appUser.role,
+        staffNo: schema.appUser.staffNo,
+        status: coachAtt.status,
+        note: coachAtt.note,
+        recordedBy: coachAtt.recordedBy,
+        recordedAt: coachAtt.recordedAt,
+      })
+      .from(schema.coachAssignment)
+      .innerJoin(
+        schema.period,
+        and(eq(schema.period.ssbId, schema.coachAssignment.ssbId), eq(schema.period.id, schema.coachAssignment.periodId)),
+      )
+      .innerJoin(
+        schema.appUser,
+        and(eq(schema.appUser.ssbId, schema.coachAssignment.ssbId), eq(schema.appUser.id, schema.coachAssignment.userId)),
+      )
+      .leftJoin(
+        coachAtt,
+        and(eq(coachAtt.ssbId, schema.coachAssignment.ssbId), eq(coachAtt.sessionId, s.id), eq(coachAtt.userId, schema.coachAssignment.userId)),
+      )
+      .where(
+        and(
+          eq(schema.coachAssignment.ageGroupId, s.ageGroup.id),
+          sql`${s.sessionDate} between ${schema.period.startDate} and ${schema.period.endDate}`,
+        ),
+      )
+      .orderBy(asc(schema.appUser.name), asc(schema.appUser.id));
+    return {
+      session: { id: s.id, sessionDate: s.sessionDate, startTime: s.startTime, ageGroup: s.ageGroup },
+      rows: assigned.map((r) => ({
+        userId: r.userId,
+        name: r.name,
+        role: r.role,
+        staffNo: r.staffNo,
+        status: r.status,
+        note: r.note,
+        recordedBy: r.recordedBy,
+        recordedAt: r.recordedAt ? r.recordedAt.toISOString() : null,
+      })),
     };
   };
 
@@ -500,6 +551,49 @@ export function sessionRoutes(db: Db, opts: { notifier: Notifier }) {
               });
           }
           return (await rosterOf(tx, m, id))!;
+        });
+        return c.json(roster);
+      })
+
+      // ---- Absensi pelatih dan staf ----
+      .get("/sessions/:id/coach-attendance", requirePermission("coach_attendance.read"), async (c) => {
+        const m = member(c);
+        const id = sessionId(c.req.param("id"));
+        const roster = await withTenant(db, m.ssbId, async (tx) => {
+          const [s] = await query(tx, and(eq(ts.id, id), visibleTo(m)));
+          return s ? coachRosterOf(tx, s) : null;
+        });
+        if (!roster) throw notFound();
+        return c.json(roster);
+      })
+
+      // Boleh diulang untuk mengoreksi; pelatih hanya mengisi absennya sendiri, admin boleh mengisi semua staf.
+      .put("/sessions/:id/coach-attendance", requirePermission("coach_attendance.record"), zv("json", coachAttendanceInputSchema), async (c) => {
+        const m = member(c);
+        const id = sessionId(c.req.param("id"));
+        const { entries } = c.req.valid("json");
+        const roster = await withTenant(db, m.ssbId, async (tx) => {
+          const [s] = await query(tx, and(eq(ts.id, id), visibleTo(m)));
+          if (!s) throw notFound();
+          if (!notFuture(s.sessionDate)) throw new HttpError(422, "session_not_started", "Sesi ini belum berlangsung, absensi belum bisa diisi");
+          if (m.role === "pelatih" && entries.some((e) => e.userId !== m.userId))
+            throw new HttpError(403, "forbidden_entry", "Pelatih hanya boleh mencatat absennya sendiri");
+          const ids = entries.map((e) => e.userId);
+          if (new Set(ids).size !== ids.length) throw new HttpError(422, "duplicate_user", "Satu anggota hanya boleh muncul sekali");
+          const before = await coachRosterOf(tx, s);
+          const assigned = new Set(before.rows.map((r) => r.userId));
+          if (ids.some((userId) => !assigned.has(userId)))
+            throw new HttpError(422, "user_not_in_group", "Ada anggota yang tidak ditugaskan ke KU sesi ini");
+          for (const e of entries) {
+            await tx
+              .insert(coachAtt)
+              .values({ ssbId: m.ssbId, sessionId: id, userId: e.userId, status: e.status, note: e.note || null, recordedBy: m.userId })
+              .onConflictDoUpdate({
+                target: [coachAtt.sessionId, coachAtt.userId],
+                set: { status: e.status, note: e.note || null, recordedBy: m.userId, recordedAt: sql`now()` },
+              });
+          }
+          return coachRosterOf(tx, s);
         });
         return c.json(roster);
       })

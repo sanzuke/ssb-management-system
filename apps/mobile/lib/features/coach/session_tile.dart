@@ -25,7 +25,10 @@ class SessionTile extends StatelessWidget {
     final waiting = context.select<Outbox, bool>((o) => o.has(attendanceOutboxKey(s.id)));
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
         onTap: () async {
           final owner = context.findAncestorStateOfType<LoadViewState<List<TrainingSession>>>();
           await context.push('/absensi/${s.id}');
@@ -57,7 +60,6 @@ class SessionTile extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.cloud_upload_outlined, size: 14, color: scheme.tertiary),
                             const SizedBox(width: 4),
@@ -72,6 +74,21 @@ class SessionTile extends StatelessWidget {
             ],
           ),
         ),
+          ),
+          OverflowBar(
+            children: [
+              TextButton.icon(
+                onPressed: () async {
+                  final owner = context.findAncestorStateOfType<LoadViewState<List<TrainingSession>>>();
+                  await context.push('/absensi-pelatih/${s.id}');
+                  owner?.reload();
+                },
+                icon: const Icon(Icons.badge_outlined, size: 18),
+                label: const Text('Absensi pelatih'),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

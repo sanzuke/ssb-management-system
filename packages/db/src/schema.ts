@@ -354,6 +354,35 @@ export const attendance = pgTable(
 ).enableRLS();
 
 /**
+ * Absensi anggota staf (pelatih, korlas, official, manager, dan medis) yang ditugaskan ke KU sesi.
+ * Satu catatan per (sesi, anggota); mengisi ulang mengoreksi catatan yang ada. `recorded_by` memakai
+ * `ON DELETE SET NULL (recorded_by)` yang ditulis manual di migrasi (PostgreSQL 15+), supaya riwayat
+ * absensi tetap ada walaupun akun pencatatnya dihapus.
+ */
+export const coachAttendance = pgTable(
+  "coach_attendance",
+  {
+    ssbId: ssbId(),
+    sessionId: uuid("session_id").notNull(),
+    userId: uuid("user_id").notNull(),
+    status: attendanceStatus("status").notNull(),
+    note: text("note"),
+    recordedBy: uuid("recorded_by"),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.sessionId, t.userId] }),
+    foreignKey({ columns: [t.ssbId, t.sessionId], foreignColumns: [trainingSession.ssbId, trainingSession.id], name: "coach_attendance_session_fk" }).onDelete(
+      "cascade",
+    ),
+    foreignKey({ columns: [t.ssbId, t.userId], foreignColumns: [appUser.ssbId, appUser.id], name: "coach_attendance_user_fk" }).onDelete("cascade"),
+    foreignKey({ columns: [t.ssbId, t.recordedBy], foreignColumns: [appUser.ssbId, appUser.id], name: "coach_attendance_recorded_by_fk" }).onDelete("set null"),
+    index("coach_attendance_user_idx").on(t.ssbId, t.userId),
+    tenantPolicy("coach_attendance"),
+  ],
+).enableRLS();
+
+/**
  * Pengajuan izin atau sakit dari orang tua (aplikasi mobile) untuk satu sesi latihan anaknya. Hanya informasi
  * bagi pelatih; absensi resmi tetap dicatat pelatih di `attendance`. Satu pengajuan per (sesi, siswa):
  * mengajukan lagi memperbarui yang ada. `created_by` memakai `ON DELETE SET NULL (created_by)` yang ditulis

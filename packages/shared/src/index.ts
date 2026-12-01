@@ -56,6 +56,11 @@ export const permissions = {
   "document.write": { roles: ["admin_ssb", "orang_tua"], desc: "Mengunggah, mengganti, dan menghapus berkas siswa (orang tua: anaknya)" },
   "attendance.record": { roles: ["admin_ssb", "pelatih", "korlas", "manager"], desc: "Mencatat absensi latihan" },
   "attendance.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua", "official", "manager"], desc: "Melihat absensi (orang tua: anaknya)" },
+  "coach_attendance.read": {
+    roles: ["admin_ssb", "pelatih", "korlas", "official", "manager", "medis"],
+    desc: "Melihat absensi pelatih dan staf yang ditugaskan ke KU sesi",
+  },
+  "coach_attendance.record": { roles: ["admin_ssb", "pelatih"], desc: "Mencatat dan mengoreksi absensi pelatih (pelatih: hanya dirinya sendiri)" },
   "assessment.write": { roles: ["admin_ssb", "pelatih"], desc: "Mengisi penilaian siswa dan rencana pengembangannya" },
   "assessment.read": {
     roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"],
@@ -490,6 +495,14 @@ export const attendanceInputSchema = z.object({
     .max(200, "maksimal 200 siswa per permintaan"),
 });
 
+/** Absensi anggota staf yang ditugaskan ke KU sesi; catatan kosong dianggap tidak ada. */
+export const coachAttendanceInputSchema = z.object({
+  entries: z
+    .array(z.object({ userId: uuidStr, status: attendanceStatusSchema, note: z.string().trim().max(200).nullable().optional() }))
+    .min(1, "minimal satu anggota")
+    .max(50, "maksimal 50 anggota per permintaan"),
+});
+
 /** Pengajuan izin atau sakit dari orang tua lewat aplikasi mobile; catatan kosong dianggap tidak ada. */
 export const absenceKindSchema = z.enum(["izin", "sakit"]);
 export type AbsenceKind = z.infer<typeof absenceKindSchema>;
@@ -560,6 +573,21 @@ export type AttendanceRoster = {
     /** Cedera yang sedang berjalan (tanpa catatan); null bila tidak ada. */
     injury: InjuryMark | null;
   }[];
+};
+
+export type CoachAttendanceRow = {
+  userId: string;
+  name: string;
+  role: UserRole;
+  staffNo: string | null;
+  status: AttendanceStatus | null;
+  note: string | null;
+  recordedBy: string | null;
+  recordedAt: string | null;
+};
+export type CoachAttendanceRoster = {
+  session: { id: string; sessionDate: string; startTime: string | null; ageGroup: { id: string; name: string } };
+  rows: CoachAttendanceRow[];
 };
 
 export type AttendanceSummaryRow = {

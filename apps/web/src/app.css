@@ -1973,3 +1973,16 @@ a {
 .panel-nilai .panel-kepala > div:only-child {
   flex: 1 1 100%;
 }
+
+.catatan-absen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--redup);
+  font-size: 0.85rem;
+}
+.catatan-absen input {
+  flex: 1;
+  min-width: 0;
+}
