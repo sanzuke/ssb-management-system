@@ -98,7 +98,7 @@ class _HomeShellState extends State<HomeShell> {
       body: Column(
         children: [
           AppHeader(
-            ssbName: me?.active?.ssbName ?? 'Family United Football Akademi',
+            ssbName: me?.active?.ssbName ?? 'Family United Football Academy',
             userName: me?.name ?? '',
             roleLabel: role.label,
             pageLabel: tabs[_index].label,
