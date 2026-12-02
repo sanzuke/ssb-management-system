@@ -282,16 +282,15 @@ run("autentikasi, akun global, dan undangan", () => {
 
   // ---- Google ----
 
-  async function googleFlow(query: string, claims: Partial<Omit<GoogleClaims, "nonce">>, tweak?: () => void) {
+  async function googleFlow(query: string, claims: Partial<Omit<GoogleClaims, "nonce">>, tweak?: () => void, session?: string) {
     fake.claims = { sub: `sub-${randomUUID()}`, email: `g-${uid}@uji.test`, emailVerified: true, name: "Nama Google", ...claims };
     fake.nonceOverride = undefined;
-    const start = await get(`/auth/google/start?${query}`);
-    expect(start.status).toBe(302);
+    const start = await get(`/auth/google/start?${query}`, session);
     const loc = new URL(start.headers.get("location")!);
     expect(loc.host).toBe("fake.google");
     tweak?.();
     const state = loc.searchParams.get("state");
-    const cb = await get(`/auth/google/callback?code=ok&state=${state}`, cookieNamed(start, "oauth_tx"));
+    const cb = await get(`/auth/google/callback?code=ok&state=${state}`, [cookieNamed(start, "oauth_tx"), session].filter(Boolean).join("; "));
     return { cb, location: cb.headers.get("location")!, cookie: cookieNamed(cb, "ssb_session") };
   }
 
@@ -331,6 +330,38 @@ run("autentikasi, akun global, dan undangan", () => {
     // Akun Google-only menambahkan kata sandi tanpa kata sandi lama, lalu bisa login dengan email.
     expect((await post("/auth/change-password", { newPassword: "kata-sandi-baru-123" }, again.cookie)).status).toBe(200);
     expect((await post("/auth/login", { email, password: "kata-sandi-baru-123" })).status).toBe(200);
+  });
+
+  test("Google: tautan intent=link hanya untuk sesi login; akun kata sandi tertaut lalu bisa masuk dengan Google", async () => {
+    const a = await register("link");
+    const sub = `sub-link-${uid}`;
+
+    // Tanpa sesi login, alur tautan langsung ditolak sebelum ke Google.
+    const noSession = await get("/auth/google/start?intent=link");
+    expect(noSession.status).toBe(302);
+    expect(noSession.headers.get("location")).toBe("http://web.test/masuk?error=belum_login");
+
+    const linked = await googleFlow("intent=link", { sub, email: a.email }, undefined, a.cookie);
+    expect(linked.location).toBe("http://web.test/akun?link=ok");
+    const [acc] = await db.select().from(schema.account).where(eq(schema.account.id, a.accountId));
+    expect(acc?.googleSub).toBe(sub);
+    expect(acc?.passwordHash).toBeTruthy(); // kata sandi tetap ada, akun bisa masuk dua cara
+    expect((await json(await get("/auth/me", a.cookie))).googleLinked).toBe(true);
+
+    // Akun yang sama mencoba menautkan sub Google yang sudah dipakai akun lain.
+    const b = await register("link2");
+    const bentrok = await googleFlow("intent=link", { sub }, undefined, b.cookie);
+    expect(bentrok.location).toBe("http://web.test/akun?error=google_sudah_tertaut");
+
+    // Akun yang sudah tertaut tidak menautkan Google kedua.
+    const ulang = await googleFlow("intent=link", { sub: `sub-link2-${uid}`, email: a.email }, undefined, a.cookie);
+    expect(ulang.location).toBe("http://web.test/akun?error=akun_sudah_tertaut");
+
+    // Setelah tertaut, login Google biasa berhasil dan email-kata sandi tetap jalan.
+    const masuk = await googleFlow("intent=login", { sub, email: a.email });
+    expect(masuk.location).toBe("http://web.test/?login=ok");
+    expect((await json(await get("/auth/me", masuk.cookie))).accountId).toBe(a.accountId);
+    expect((await post("/auth/login", { email: a.email, password: PASS })).status).toBe(200);
   });
 
   test("Google mobile: kode sekali pakai ditukar token; tanpa cookie, tidak bisa dipakai ulang, salah atau kedaluwarsa ditolak", async () => {

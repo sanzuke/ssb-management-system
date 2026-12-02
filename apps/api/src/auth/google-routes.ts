@@ -16,11 +16,13 @@ const MOBILE_REDIRECT = "ssbapp://auth";
 
 const startQuery = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("login") }),
+  // Menautkan Google ke akun yang sedang login; dipakai tombol di halaman Akun.
+  z.object({ intent: z.literal("link") }),
   z.object({ intent: z.literal("register") }).extend(ssbInputSchema.shape),
   z.object({ intent: z.literal("invite"), invite: z.string().min(10).max(300) }),
 ]);
 
-type Tx = { state: string; nonce: string; verifier: string; start: z.infer<typeof startQuery>; mobile?: boolean };
+type Tx = { state: string; nonce: string; verifier: string; start: z.infer<typeof startQuery>; mobile?: boolean; linkAccountId?: string };
 
 const b64 = (b: Buffer) => b.toString("base64url");
 
@@ -30,23 +32,42 @@ const b64 = (b: Buffer) => b.toString("base64url");
  */
 export function googleRoutes(db: Db, cfg: { provider: GoogleProvider | null; secret: string | undefined; webUrl: string; secureCookie: boolean }) {
   // Berhasil: ke beranda. Gagal: kembali ke halaman asal alur (masuk, daftar, atau undangan), tempat pesan ditampilkan.
-  const back = (error?: string, page = "/masuk") => (error ? `${cfg.webUrl}${page}?error=${error}` : `${cfg.webUrl}/?login=ok`);
-  // Aplikasi mobile menerima hasilnya lewat tautan ssbapp://auth (kode sekali pakai, atau kode galat).
+  const back = (error?: string, page = "/masuk") =>
+    error
+      ? `${cfg.webUrl}${page}?error=${error}`
+      : page === "/akun"
+        ? `${cfg.webUrl}/akun?link=ok`
+        : `${cfg.webUrl}/?login=ok`;
+  // Alur mobile menerima hasilnya lewat tautan ssbapp://auth (kode sekali pakai, atau kode galat).
   const backMobile = (r: { code: string } | { error: string }) => `${MOBILE_REDIRECT}?${new URLSearchParams(r).toString()}`;
   const pageOf = (start: Tx["start"]) =>
-    start.intent === "register" ? "/daftar" : start.intent === "invite" ? `/undangan/${encodeURIComponent(start.invite)}` : "/masuk";
+    start.intent === "register"
+      ? "/daftar"
+      : start.intent === "invite"
+        ? `/undangan/${encodeURIComponent(start.invite)}`
+        : start.intent === "link"
+          ? "/akun"
+          : "/masuk";
 
   return new Hono<AppEnv>()
     .get("/start", async (c) => {
       if (!cfg.provider || !cfg.secret) throw new HttpError(501, "google_not_configured", "Login Google belum diaktifkan");
       const q = startQuery.safeParse(c.req.query());
       if (!q.success) throw new HttpError(400, "bad_request", "Parameter tidak valid");
+      // Tautan hanya untuk akun yang sedang login; id akun diikat ke transaksi agar sesi yang berganti di tengah alur tidak salah menautkan.
+      let linkAccountId: string | undefined;
+      if (q.data.intent === "link") {
+        const a = c.get("auth");
+        if (!a) return c.redirect(back("belum_login"), 302);
+        linkAccountId = a.accountId;
+      }
       const tx: Tx = {
         state: b64(randomBytes(24)),
         nonce: b64(randomBytes(24)),
         verifier: b64(randomBytes(32)),
         start: q.data,
-        ...(c.req.query("mobile") === "1" ? { mobile: true } : {}),
+        ...(linkAccountId ? { linkAccountId } : {}),
+        ...(q.data.intent !== "link" && c.req.query("mobile") === "1" ? { mobile: true } : {}),
       };
       await setSignedCookie(c, TX_COOKIE, JSON.stringify(tx), cfg.secret, {
         httpOnly: true,
@@ -83,6 +104,17 @@ export function googleRoutes(db: Db, cfg: { provider: GoogleProvider | null; sec
       if (!claims.emailVerified || !claims.email) return fail("email_belum_terverifikasi");
 
       let [acc] = await db.select().from(schema.account).where(eq(schema.account.googleSub, claims.sub)).limit(1);
+
+      // Menautkan Google ke akun yang sedang login (halaman Akun); tidak pernah membuat akun baru.
+      if (tx.start.intent === "link") {
+        const a = c.get("auth");
+        if (!a || tx.linkAccountId !== a.accountId) return fail("belum_login");
+        if (acc) return acc.id === a.accountId ? c.redirect(back(undefined, page), 302) : fail("google_sudah_tertaut");
+        const [target] = await db.select({ googleSub: schema.account.googleSub }).from(schema.account).where(eq(schema.account.id, a.accountId)).limit(1);
+        if (target?.googleSub) return fail("akun_sudah_tertaut");
+        await db.update(schema.account).set({ googleSub: claims.sub }).where(eq(schema.account.id, a.accountId));
+        return c.redirect(back(undefined, page), 302);
+      }
       if (!acc) {
         if (tx.start.intent === "login") return fail("akun_belum_terdaftar");
         const [byEmail] = await db.select().from(schema.account).where(eq(schema.account.email, claims.email)).limit(1);

@@ -131,7 +131,11 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
         const a = c.get("auth")!;
         const memberships = await listMemberships(db, a.accountId);
         const active = a.member ? (memberships.find((m) => m.userId === a.member!.userId) ?? null) : null;
-        const [acc] = await db.select({ hasPassword: schema.account.passwordHash }).from(schema.account).where(eq(schema.account.id, a.accountId)).limit(1);
+        const [acc] = await db
+          .select({ hasPassword: schema.account.passwordHash, googleSub: schema.account.googleSub })
+          .from(schema.account)
+          .where(eq(schema.account.id, a.accountId))
+          .limit(1);
         const member = a.member
           ? await withTenant(db, a.member.ssbId, async (tx) => {
               const [u] = await tx
@@ -148,6 +152,7 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
           name: member?.name ?? a.accountName,
           email: a.email,
           hasPassword: acc?.hasPassword != null,
+          googleLinked: acc?.googleSub != null,
           whatsapp: member?.whatsapp ?? null,
           active,
           memberships,

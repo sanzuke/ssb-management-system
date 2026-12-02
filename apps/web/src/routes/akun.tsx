@@ -4,7 +4,7 @@ import KepalaHalaman from "~/components/KepalaHalaman";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
 import Field from "~/components/Field";
 import Memuat from "~/components/Memuat";
-import { api, getMe, lupaMe, roleLabel, type Me } from "~/lib/api";
+import { api, getMe, googleErrors, lupaMe, roleLabel, type Me } from "~/lib/api";
 import { createSubmit } from "~/lib/form";
 
 type Tab = "kontak" | "keamanan" | "keanggotaan";
@@ -75,11 +75,21 @@ export default function Akun() {
     setDone(true);
   });
 
+  const errKode = createMemo(() => (typeof params.error === "string" ? params.error : ""));
   return (
     <Show when={me()} fallback={<Memuat halaman />}>
       <Title>Akun · SSB App</Title>
       <main class="halaman">
         <KepalaHalaman chip="Akun" judul={me()!.name} sub={me()!.email} />
+
+        <Show when={params.link === "ok"}>
+          <div class="info" role="status">
+            Akun Google berhasil tertaut. Sekarang tombol "Masuk dengan Google" juga bisa dipakai.
+          </div>
+        </Show>
+        <Show when={errKode() && googleErrors[errKode()]}>
+          <div class="peringatan" role="alert">{googleErrors[errKode()]!}</div>
+        </Show>
 
         <div class="tab-periode" role="tablist" aria-label="Pengaturan akun" onKeyDown={geser}>
           <For each={tabs()}>
@@ -136,6 +146,18 @@ export default function Akun() {
 
         <Show when={tab() === "keamanan"}>
           <section role="tabpanel" id="panel-keamanan" aria-labelledby="tab-keamanan">
+            <h2>Akun Google</h2>
+            <Show
+              when={!me()!.googleLinked}
+              fallback={<p class="petunjuk">Sudah tertaut. Tombol "Masuk dengan Google" di halaman masuk bisa dipakai untuk akun ini.</p>}
+            >
+              <p class="petunjuk">Tautkan akun Google agar bisa masuk tanpa mengetik kata sandi.</p>
+              <p class="aksi-baris">
+                <a class="tombol" href="/api/auth/google/start?intent=link">
+                  Tautkan akun Google
+                </a>
+              </p>
+            </Show>
             <h2>{me()!.hasPassword ? "Ganti kata sandi" : "Tambah kata sandi"}</h2>
             <Show when={!me()!.hasPassword}>
               <p>Akun ini masuk dengan Google. Dengan kata sandi, Anda juga bisa masuk memakai email.</p>

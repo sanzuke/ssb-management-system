@@ -296,6 +296,8 @@ export const meSchema = z.object({
   email: z.string(),
   /** Apakah akun punya kata sandi (akun yang hanya login Google belum punya). */
   hasPassword: z.boolean(),
+  /** Apakah akun sudah tertaut ke akun Google (login Google bisa dipakai). */
+  googleLinked: z.boolean(),
   /** Nomor WhatsApp pada keanggotaan di SSB aktif; null bila belum diisi atau belum memilih SSB. */
   whatsapp: z.string().nullable(),
   /** SSB aktif pada sesi ini; kosong bila akun belum memilih SSB. */

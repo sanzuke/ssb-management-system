@@ -95,6 +95,9 @@ export const googleErrors: Record<string, string> = {
   slug_taken: "Kode SSB sudah dipakai. Pilih kode lain.",
   invalid_invitation: "Undangan tidak ditemukan atau sudah tidak berlaku.",
   already_member: "Akun ini sudah menjadi anggota SSB tersebut.",
+  belum_login: "Masuk dulu dengan email dan kata sandi sebelum menautkan Google.",
+  google_sudah_tertaut: "Akun Google ini sudah tertaut ke akun lain.",
+  akun_sudah_tertaut: "Akun ini sudah tertaut ke akun Google lain.",
 };
 
 export const slugify = (s: string) =>

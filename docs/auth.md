@@ -35,10 +35,10 @@ Tautan reset disimpan sebagai hash (`password_reset`), sekali pakai, dan hanya s
 
 Authorization code + PKCE, validasi ID token (tanda tangan lewat JWKS Google, penerbit, audience, kedaluwarsa, nonce). Status alur disimpan di cookie bertanda tangan (`oauth_tx`, 10 menit).
 
-- `GET /auth/google/start?intent=login`, `intent=register&ssbName=...&slug=...`, atau `intent=invite&invite=<token>`.
-- `GET /auth/google/callback`: setelah selesai, mengalihkan ke `WEB_URL/?login=ok` atau `WEB_URL/?error=<kode>`.
-- Akun dicari lewat `sub` Google. Email dipercaya hanya bila `email_verified`. Email yang sudah dipakai akun kata sandi tidak ditautkan otomatis (`email_sudah_terdaftar`); tautan manual belum dibuat.
-- Login Google untuk akun yang belum ada ditolak (`akun_belum_terdaftar`); akun baru dibuat hanya lewat daftar SSB atau undangan.
+- `GET /auth/google/start?intent=login`, `intent=register&ssbName=...&slug=...`, `intent=invite&invite=<token>`, atau `intent=link` (menautkan Google ke akun yang sedang login; tombol di halaman Akun).
+- `GET /auth/google/callback`: setelah selesai, mengalihkan ke `WEB_URL/?login=ok`, `WEB_URL/akun?link=ok`, atau `WEB_URL/...?error=<kode>`.
+- Akun dicari lewat `sub` Google. Email dipercaya hanya bila `email_verified`. Email yang sudah dipakai akun kata sandi tidak ditautkan otomatis (`email_sudah_terdaftar`); tautankan lewat `intent=link` setelah masuk.
+- Login Google untuk akun yang belum ada ditolak (`akun_belum_terdaftar`); akun baru dibuat hanya lewat daftar SSB atau undangan. Menautkan Google kedua (`akun_sudah_tertaut`) atau sub yang sudah dipakai akun lain (`google_sudah_tertaut`) ditolak.
 - Tanpa `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`, endpoint Google mengembalikan 501.
 
 ### Menyiapkan Google
@@ -68,7 +68,7 @@ Admin SSB membuat undangan (`POST /invitations`) untuk role pelatih, korlas, ata
 
 ## Belum ada
 
-Pembatasan laju login, reset kata sandi lewat email, tautan manual Google, penghapusan akun, CORS untuk web di origin berbeda, matriks izin per endpoint.
+- Pembatasan laju login, reset kata sandi lewat email, penghapusan akun, CORS untuk web di origin berbeda, matriks izin per endpoint.
 
 ## Layar web dan uji e2e
 
