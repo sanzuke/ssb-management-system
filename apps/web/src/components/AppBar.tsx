@@ -124,7 +124,7 @@ export default function AppBar(props: { me: Me }) {
   return (
     <header class="bar">
       <div class="merek-bar">
-        <img class="logo-bar" src="/logo.png" alt="" width="36" height="39" />
+        <img class="logo-bar" src="/logo.png" alt="" width="33" height="39" />
         <div class="merek-teks">
           <div class="nama-ssb" title={props.me.active?.ssbName} attr:data-panjang={panjangNama()}>
             {props.me.active?.ssbName ?? "SSB App"}
