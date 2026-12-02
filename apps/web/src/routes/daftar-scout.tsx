@@ -1,4 +1,4 @@
-import { A, useSearchParams } from "@solidjs/router";
+import { A } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { createSignal, Show } from "solid-js";
 import AuthShell from "~/components/AuthShell";
@@ -8,10 +8,8 @@ import { createSubmit } from "~/lib/form";
 
 /** Pendaftaran pemandu bakat (scout). Akun menunggu persetujuan admin SSB sebelum bisa masuk. */
 export default function DaftarScout() {
-  const [params] = useSearchParams();
-  // Kode SSB dari tautan dikunci supaya pendaftar tidak salah memilih SSB; tanpa parameter kolom tetap bisa diisi.
-  const dariTautan = typeof params.ssb === "string" && params.ssb.trim() !== "";
-  const [ssb, setSsb] = createSignal(dariTautan ? (params.ssb as string) : "");
+  // Kode SSB dikunci ke akademi ini supaya pendaftar tidak salah memilih SSB.
+  const [ssb] = createSignal("family-united");
   const [name, setName] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
@@ -66,10 +64,10 @@ export default function DaftarScout() {
             id="ssb"
             label="Kode SSB"
             required
-            disabled={dariTautan}
-            hint={dariTautan ? "Terisi otomatis dari tautan pendaftaran." : "Tanyakan kode SSB kepada akademi (huruf kecil, angka, tanda hubung)."}
+            disabled
+            onInput={() => {}}
+            hint="Terisi otomatis: akademi ini."
             value={ssb()}
-            onInput={setSsb}
             error={salah("ssb")}
           />
           <Field id="name" label="Nama lengkap" required minlength={2} maxlength={120} autocomplete="name" value={name()} onInput={setName} error={salah("name")} />
