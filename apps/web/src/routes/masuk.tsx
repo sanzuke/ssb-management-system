@@ -34,7 +34,7 @@ export default function Masuk() {
     <AuthShell gaya="buku">
       <Title>Masuk · SSB App</Title>
       <header class="kepala-buku">
-        <img class="logo-masuk" src="/logo.png" alt="Family United Football Club" width="101" height="120" />
+        <img class="logo-masuk" src="/logo.png" alt="Family United Football Club" width="134" height="160" />
         <h1>Masuk ke SSB Anda</h1>
         <p>Pelatih, orang tua, dan admin masuk dari sini.</p>
       </header>
