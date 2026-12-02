@@ -1,4 +1,4 @@
-import { aspectLabel, pitaDari, SCORE_MAX } from "@ssb/shared/aspects";
+import { assessmentAspects, aspectLabel, pitaDari, SCORE_MAX } from "@ssb/shared/aspects";
 import type { AssessmentView, DevelopmentPlanItem } from "@ssb/shared";
 
 export type ReportData = {
@@ -44,6 +44,73 @@ function perubahan(now: number, before: number | undefined): string {
   return `<span class="chip tetap">Tetap</span>`;
 }
 
+const RADAR_CX = 115;
+const RADAR_CY = 98;
+const RADAR_R = 58;
+const radarPoint = (i: number, radius: number): readonly [number, number] => {
+  const angle = -Math.PI / 2 + (i * 2 * Math.PI) / assessmentAspects.length;
+  return [RADAR_CX + Math.cos(angle) * radius, RADAR_CY + Math.sin(angle) * radius];
+};
+
+function radarSvg(a: AssessmentView): string {
+  const values = assessmentAspects.map((aspect) => a.aspects.find((x) => x.aspect === aspect)?.average);
+  if (!values.some((value) => value !== undefined)) return "";
+
+  const grid = [2, 4, 6, 8, 10]
+    .map((score) => {
+      const points = assessmentAspects
+        .map((_, i) => {
+          const [x, y] = radarPoint(i, (RADAR_R * score) / SCORE_MAX);
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(" ");
+      return `<polygon class="grid" points="${points}"/>`;
+    })
+    .join("");
+  const axes = assessmentAspects
+    .map((_, i) => {
+      const [x, y] = radarPoint(i, RADAR_R);
+      return `<line class="axis" x1="${RADAR_CX}" y1="${RADAR_CY}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"/>`;
+    })
+    .join("");
+  const scale = [2, 4, 6, 8, 10]
+    .map((score) => {
+      const y = RADAR_CY - (RADAR_R * score) / SCORE_MAX;
+      return `<text class="scale" x="${RADAR_CX + 3}" y="${y.toFixed(1)}">${score}</text>`;
+    })
+    .join("");
+  const scored = values.map((value, i) => (value === undefined ? null : radarPoint(i, (RADAR_R * value) / SCORE_MAX)));
+  const complete = scored.every((point) => point !== null);
+  const area = complete
+    ? `<polygon class="radar-area" points="${scored
+        .map((point) => {
+          const [x, y] = point!;
+          return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(" ")}"/>`
+    : scored
+        .map((point, i) => {
+          const next = scored[(i + 1) % scored.length];
+          return point && next
+            ? `<line class="radar-segment" x1="${point[0].toFixed(1)}" y1="${point[1].toFixed(1)}" x2="${next[0].toFixed(1)}" y2="${next[1].toFixed(1)}"/>`
+            : "";
+        })
+        .join("");
+  const labels = assessmentAspects
+    .map((aspect, i) => {
+      const [x, y] = radarPoint(i, RADAR_R + 18);
+      if (aspect === "game_intelligence") {
+        return `<text class="label" x="5" y="${y.toFixed(1)}" text-anchor="start" dominant-baseline="middle"><tspan x="5" dy="-5">Kecerdasan</tspan><tspan x="5" dy="11">bermain</tspan></text>`;
+      }
+      const anchor = x > RADAR_CX + 10 ? "start" : x < RADAR_CX - 10 ? "end" : "middle";
+      return `<text class="label" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle">${esc(aspectLabel[aspect])}</text>`;
+    })
+    .join("");
+  const points = scored.map((point) => (point ? `<circle class="radar-point" cx="${point[0].toFixed(1)}" cy="${point[1].toFixed(1)}" r="2.5"/>` : "")).join("");
+
+  return `<figure class="radar"><svg viewBox="0 0 230 205" role="img" aria-label="Grafik radar enam aspek, ${esc(a.period.name)}">${grid}${axes}${scale}${area}${points}${labels}</svg></figure>`;
+}
+
 const CSS = `
 @page { size: A4; margin: 14mm 15mm; }
 * { box-sizing: border-box; }
@@ -60,7 +127,16 @@ body { margin: 0; font-family: "Plus Jakarta Sans", "Segoe UI", "DejaVu Sans", A
 .pemain { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
 .foto { width: 22mm; height: 26mm; border-radius: 6px; background: #dfe6f7; overflow: hidden; flex: none; display: flex; align-items: center; justify-content: center; font-size: 22pt; font-weight: 700; color: #6b7390; }
 .foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pemain dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; }
+.pemain dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; flex: 1; min-width: 0; }
+.radar { width: 52mm; flex: none; margin: 0 0 0 auto; }
+.radar svg { display: block; width: 100%; height: auto; overflow: visible; }
+.radar .grid { fill: none; stroke: #cfd6e6; stroke-width: 1; }
+.radar .axis { stroke: #cfd6e6; stroke-width: 1; }
+.radar .scale { fill: #6b7390; font-size: 7px; }
+.radar .label { fill: #4a5272; font-size: 9px; }
+.radar .radar-area { fill: rgba(31,138,76,.14); stroke: #1f8a4c; stroke-width: 2; }
+.radar .radar-segment { stroke: #1f8a4c; stroke-width: 2; }
+.radar .radar-point { fill: #1f8a4c; stroke: #fff; stroke-width: 1.5; }
 .pemain dt { color: #6b7390; }
 .pemain dd { margin: 0; font-weight: 700; }
 .ringkas { display: flex; border: 1px solid #cfd6e6; border-radius: 10px; padding: 12px 16px; margin-bottom: 14px; break-inside: avoid; }
@@ -145,6 +221,7 @@ export function reportHtml(d: ReportData): string {
   const foto = d.player.photoDataUri
     ? `<img src="${esc(d.player.photoDataUri)}" alt="Foto ${esc(nama)}">`
     : esc((nama.trim()[0] ?? "?").toUpperCase());
+  const radar = radarSvg(a);
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rapor ${esc(nama)} - ${esc(a.period.name)}</title><style>${CSS}</style></head><body>
 <div class="kop${d.ssbLogoDataUri ? " ada-logo" : ""}">${d.ssbLogoDataUri ? `<img class="logo" src="${esc(d.ssbLogoDataUri)}" alt="Logo ${esc(d.ssbName)}">` : ""}<div class="nama"><h1>${esc(d.ssbName)}</h1>${d.ssbAddress ? `<p>${esc(d.ssbAddress)}</p>` : ""}</div></div>
@@ -155,7 +232,7 @@ export function reportHtml(d: ReportData): string {
 <dt>Nama pemain :</dt><dd>${esc(nama)}</dd>
 <dt>Kelompok :</dt><dd>${esc(a.ageGroup.name)}</dd>
 <dt>Cabang olahraga :</dt><dd>Sepak bola</dd>
-</dl></div>
+</dl>${radar}</div>
 <div class="ringkas">
 <div class="angka"><b>${overall === null ? "-" : koma(overall)}</b><span>Rata-rata${overall === null ? "" : ` · ${pitaDari(overall).kata}`}</span></div>
 <div class="simpulan"><p><b>Kesimpulan.</b> ${esc(kesimpulan(depan, overall, prevOverall))}</p>${arah}</div>

@@ -43,6 +43,27 @@ const data = (a: AssessmentView, previous?: AssessmentView) => ({
   generatedAt: new Date("2026-10-17T10:00:00Z"),
 });
 
+test("grafik radar memetakan aspek yang dinilai tanpa menganggap aspek kosong bernilai nol", () => {
+  const partial = reportHtml(data(mk()));
+  expect(partial).toContain('<figure class="radar"><svg');
+  expect(partial).toContain('role="img" aria-label="Grafik radar enam aspek, Semester &lt;1&gt;"');
+  expect(partial).toContain('class="radar-segment"');
+  expect(partial).not.toContain('<polygon class="radar-area"');
+
+  const complete = mk({
+    aspects: [
+      { aspect: "technical", average: 8 },
+      { aspect: "physical", average: 7 },
+      { aspect: "tactical", average: 6 },
+      { aspect: "mental", average: 8 },
+      { aspect: "movement", average: 7 },
+      { aspect: "game_intelligence", average: 9 },
+    ],
+  });
+  expect(reportHtml(data(complete))).toContain('<polygon class="radar-area"');
+  expect(reportHtml(data(mk({ aspects: [] })))).not.toContain('<figure class="radar">');
+});
+
 test("semua teks dari data di-escape; tidak ada skrip atau sumber luar", () => {
   const html = reportHtml(data(mk(), lalu));
   expect(html).not.toContain("<script");
