@@ -1,6 +1,7 @@
 import { Index, Show } from "solid-js";
 import { angka, geser, isi, type Sunting, ubahDi } from "~/lib/situs";
 import Field from "./Field";
+import SelectField from "./SelectField";
 import { Butir, Lokal, FotoSitus } from "./SitusKolom";
 
 export function SitusIdentitas(p: { s: Sunting }) {
@@ -75,13 +76,20 @@ export function SitusIdentitas(p: { s: Sunting }) {
           error={salah("identity.address")}
           maxlength={500}
         />
-        <Field
+        <SelectField
           id="id-venue"
           label="Lokasi latihan dan laga (opsional)"
+          hint="Dipilih dari daftar Fasilitas; nama fasilitas terpilih tampil di kaki halaman landing. Mengubah nama fasilitas tidak otomatis mengubah pilihan ini."
           value={d.identity.venue ?? ""}
-          onInput={(v) => ubah((x) => isi(x.identity, "venue", v))}
+          onInput={(v) =>
+            ubah((x) => {
+              if (v === "") delete x.identity.venue;
+              else x.identity.venue = v;
+            })
+          }
+          blank="— tanpa lokasi footer —"
+          options={d.facilities.map((f, i) => ({ value: f.title.id, label: `${i + 1}. ${f.title.id}` }))}
           error={salah("identity.venue")}
-          maxlength={300}
         />
         <Field
           id="id-telp"
