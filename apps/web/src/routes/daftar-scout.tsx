@@ -13,6 +13,7 @@ export default function DaftarScout() {
   const [name, setName] = createSignal("");
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
+  const [konfirmasi, setKonfirmasi] = createSignal("");
   const [whatsapp, setWhatsapp] = createSignal("");
   const [organization, setOrganization] = createSignal("");
   const [licenseNo, setLicenseNo] = createSignal("");
@@ -20,6 +21,10 @@ export default function DaftarScout() {
   const [selesai, setSelesai] = createSignal(false);
 
   const form = createSubmit(async () => {
+    if (konfirmasi() !== password()) {
+      form.setError("Kata sandi dan konfirmasinya tidak sama.");
+      return;
+    }
     await api("/public/scouts/register", {
       method: "POST",
       body: {
@@ -76,6 +81,17 @@ export default function DaftarScout() {
           <Field id="whatsapp" label="No. WhatsApp" type="tel" inputmode="tel" required autocomplete="tel" value={whatsapp()} onInput={setWhatsapp} error={salah("whatsapp")} />
           <Field id="email" label="Email" type="email" inputmode="email" required autocomplete="username" value={email()} onInput={setEmail} error={salah("email")} />
           <Field id="password" label="Kata sandi" type="password" bisaLihat required minlength={10} autocomplete="new-password" hint="Minimal 10 karakter." value={password()} onInput={setPassword} error={salah("password")} />
+          <Field
+            id="konfirmasi"
+            label="Konfirmasi kata sandi"
+            type="password"
+            bisaLihat
+            required
+            minlength={10}
+            autocomplete="new-password"
+            value={konfirmasi()}
+            onInput={setKonfirmasi}
+          />
           <Field id="reason" label="Tujuan mencari talenta (opsional)" maxlength={500} value={reason()} onInput={setReason} error={salah("reason")} />
           <button class="tombol utama" type="submit" disabled={form.busy()}>
             {form.busy() ? "Mengirim…" : "Kirim pendaftaran"}
