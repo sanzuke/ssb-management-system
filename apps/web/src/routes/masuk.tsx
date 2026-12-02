@@ -84,14 +84,6 @@ export default function Masuk() {
       <div class="pemisah">atau masuk lebih cepat</div>
       <GoogleButton href="/api/auth/google/start?intent=login">Masuk dengan Google</GoogleButton>
 
-      <aside class="kartu-bantuan">
-        <strong>Belum punya SSB di sini?</strong>
-        <p>Daftarkan SSB Anda, lalu undang pelatih dan orang tua.</p>
-        <A class="tombol putih" href="/daftar">
-          <Ikon nama="daftar" ukuran={18} />
-          Daftarkan SSB baru
-        </A>
-      </aside>
       <p class="petunjuk">
         Pemandu bakat (scout)? <A href="/daftar-scout">Daftar di sini</A>.
       </p>
