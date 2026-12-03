@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { schema, withTenant, type Db } from "@ssb/db";
 import {
@@ -19,6 +19,7 @@ import { HttpError } from "./errors";
 import { zv } from "./validator";
 import { photoStore, sniffImage } from "./photo";
 import { ssbIdBySlug } from "./auth/service";
+import { createRateLimiter, clientIp } from "./rate-limit";
 import { randomUUID } from "node:crypto";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -76,8 +77,16 @@ function toOrderRow(
   };
 }
 
+/** Opsi rute merchandise. Batas laju pesanan publik seperti pendaftaran trial di site.ts. */
+export type MerchandiseOptions = {
+  orderLimit?: { perIp: number; perSsb: number; windowMs: number };
+};
+
 /** Merchandise untuk admin SSB: CRUD produk dan kelola pesanan. */
-export function merchandiseRoutes(db: Db) {
+export function merchandiseRoutes(db: Db, opts: MerchandiseOptions = {}) {
+  const lim = opts.orderLimit ?? { perIp: 10, perSsb: 300, windowMs: 60 * 60 * 1000 };
+  const perIp = createRateLimiter({ limit: lim.perIp, windowMs: lim.windowMs });
+  const perSsb = createRateLimiter({ limit: lim.perSsb, windowMs: lim.windowMs });
   const store = photoStore(process.env.UPLOAD_DIR ?? "./uploads");
   return (
     new Hono<AppEnv>()
@@ -111,33 +120,43 @@ export function merchandiseRoutes(db: Db) {
         const b = c.req.valid("json");
         const ssbSlug = c.req.query("ssb");
         if (!ssbSlug) throw new HttpError(400, "bad_request", "Parameter ssb wajib diisi");
+        // Kolom jebakan terisi berarti bot. Jawab seolah berhasil agar bot tidak menyesuaikan diri.
+        if (b.website) return c.json({ id: randomUUID(), total: 0 }, 201);
         const ssbId = await ssbIdBySlug(db, ssbSlug.toLowerCase());
         if (!ssbId) throw notFound("Situs");
+        if (!perIp.allow(`${ssbSlug}|${clientIp(c)}`) || !perSsb.allow(ssbSlug)) {
+          throw new HttpError(429, "rate_limited", "Terlalu banyak pesanan. Coba lagi nanti atau hubungi sekretariat");
+        }
 
         const out = await withTenant(db, ssbId, async (tx) => {
-          // Validasi stok dan hitung total
-          const productMap = new Map<string, { price: number; stock: number; name: string }>();
+          const productMap = new Map<string, { price: number; name: string }>();
           let total = 0;
           for (const item of b.items) {
+            // Pengurangan stok atom: satu pernyataan UPDATE dengan syarat stok cukup,
+            // supaya dua pesanan serentak tidak bisa sama-sama mengurangi stok yang tinggal sedikit.
             const [p] = await tx
-              .select()
-              .from(schema.merchandiseProduct)
-              .where(eq(schema.merchandiseProduct.id, item.productId))
-              .limit(1);
-            if (!p) throw new HttpError(404, "not_found", `Produk ${item.productId} tidak ditemukan`);
-            if (!p.active) throw new HttpError(400, "bad_request", `Produk ${p.name} tidak aktif`);
-            if (p.stock < item.quantity) throw new HttpError(400, "bad_request", `Stok ${p.name} tidak cukup`);
-            productMap.set(item.productId, { price: p.price, stock: p.stock, name: p.name });
-            total += p.price * item.quantity;
-          }
-
-          // Kurangi stok dan buat pesanan
-          for (const item of b.items) {
-            const p = productMap.get(item.productId)!;
-            await tx
               .update(schema.merchandiseProduct)
-              .set({ stock: p.stock - item.quantity })
-              .where(eq(schema.merchandiseProduct.id, item.productId));
+              .set({ stock: sql`${schema.merchandiseProduct.stock} - ${item.quantity}` })
+              .where(
+                and(
+                  eq(schema.merchandiseProduct.id, item.productId),
+                  eq(schema.merchandiseProduct.active, true),
+                  gte(schema.merchandiseProduct.stock, item.quantity),
+                ),
+              )
+              .returning();
+            if (!p) {
+              const [cur] = await tx
+                .select({ name: schema.merchandiseProduct.name, active: schema.merchandiseProduct.active })
+                .from(schema.merchandiseProduct)
+                .where(eq(schema.merchandiseProduct.id, item.productId))
+                .limit(1);
+              if (!cur) throw new HttpError(404, "not_found", `Produk ${item.productId} tidak ditemukan`);
+              if (!cur.active) throw new HttpError(400, "bad_request", `Produk ${cur.name} tidak aktif`);
+              throw new HttpError(400, "bad_request", `Stok ${cur.name} tidak cukup`);
+            }
+            productMap.set(item.productId, { price: p.price, name: p.name });
+            total += p.price * item.quantity;
           }
 
           const [order] = await tx

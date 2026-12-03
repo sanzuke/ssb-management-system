@@ -1065,6 +1065,8 @@ export const merchandiseOrderInputSchema = z.object({
   buyerName: z.string().trim().min(2, "minimal 2 karakter").max(100, "maksimal 100 karakter"),
   buyerWhatsapp: z.string().trim().min(8, "minimal 8 angka").max(15, "maksimal 15 angka"),
   shippingAddress: z.string().trim().min(5, "minimal 5 karakter").max(300, "maksimal 300 karakter"),
+  // Kolom jebakan bot: tidak ditampilkan ke manusia; terisi berarti pengisi adalah bot.
+  website: z.string().max(200).optional(),
 });
 export type MerchandiseOrderInput = z.infer<typeof merchandiseOrderInputSchema>;
 

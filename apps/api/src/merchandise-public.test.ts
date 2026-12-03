@@ -81,4 +81,104 @@ run("merchandise publik: tidak membocorkan data internal", () => {
     const daftar = (await (await call("GET", "/merchandise", cookie)).json()) as { category: string }[];
     expect(daftar.map((p) => p.category)).toEqual(["aksesori"]);
   });
+
+  test("jebakan bot: pesanan dengan kolom website terisi dijawab seolah berhasil tanpa membuat pesanan", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, {
+      ssbName: `H ${uid}`,
+      slug: `h-${uid}`,
+      adminName: "Admin",
+      email: `admin-h-${uid}@uji.test`,
+      password: "kata-sandi-panjang-1",
+    });
+    expect(reg.status).toBe(201);
+    const { ssbId } = (await reg.json()) as { ssbId: string };
+    ssbIds.push(ssbId);
+    const cookie = reg.headers.getSetCookie().find((c) => c.startsWith("ssb_session="))!.split(";")[0]!;
+    const buat = await call("POST", "/merchandise", cookie, { name: "Bola Uji", price: 50000, hpp: 30000, stock: 5, active: true });
+    expect(buat.status).toBe(201);
+    const produk = (await buat.json()) as { id: string };
+
+    const sebelum = (await (await call("GET", "/merchandise", cookie)).json()) as { name: string; stock: number }[];
+
+    const bot = await app.request(`/public/merchandise/orders?ssb=h-${uid}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        items: [{ productId: produk.id, quantity: 2 }],
+        buyerName: "Bot Spammer",
+        buyerWhatsapp: "08123456789",
+        shippingAddress: "Alamat bot 123",
+        website: "http://spam.example",
+      }),
+    });
+    expect(bot.status).toBe(201);
+    // Tidak ada pesanan dan stok tidak berubah.
+    const sesudah = (await (await call("GET", "/merchandise", cookie)).json()) as { name: string; stock: number }[];
+    expect(sesudah.find((p) => p.name === "Bola Uji")!.stock).toBe(sebelum.find((p) => p.name === "Bola Uji")!.stock);
+    const orders = (await (await call("GET", "/merchandise/orders", cookie)).json()) as unknown[];
+    expect(orders).toHaveLength(0);
+  });
+
+  test("stok aman terhadap pesanan serentak: hanya satu yang lolos", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, {
+      ssbName: `S ${uid}`,
+      slug: `s-${uid}`,
+      adminName: "Admin",
+      email: `admin-s-${uid}@uji.test`,
+      password: "kata-sandi-panjang-1",
+    });
+    expect(reg.status).toBe(201);
+    const { ssbId } = (await reg.json()) as { ssbId: string };
+    ssbIds.push(ssbId);
+    const cookie = reg.headers.getSetCookie().find((c) => c.startsWith("ssb_session="))!.split(";")[0]!;
+    const buat = await call("POST", "/merchandise", cookie, { name: "Jersey Laris", price: 100000, hpp: 60000, stock: 2, active: true });
+    expect(buat.status).toBe(201);
+    const produk = (await buat.json()) as { id: string };
+    const isi = { items: [{ productId: produk.id, quantity: 2 }], buyerName: "Pembeli", buyerWhatsapp: "08123456789", shippingAddress: "Alamat pembeli 456" };
+
+    // Dua pesanan serentak memperebutkan stok yang tinggal 2.
+    const [a, b] = await Promise.all([
+      app.request(`/public/merchandise/orders?ssb=s-${uid}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(isi) }),
+      app.request(`/public/merchandise/orders?ssb=s-${uid}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(isi) }),
+    ]);
+    const statuses = [a.status, b.status].sort();
+    expect(statuses).toEqual([201, 400]);
+
+    // Stok benar-benar habis, tidak minus, dan hanya satu pesanan tercatat.
+    const daftar = (await (await call("GET", "/merchandise", cookie)).json()) as { name: string; stock: number }[];
+    expect(daftar.find((p) => p.name === "Jersey Laris")!.stock).toBe(0);
+    const orders = (await (await call("GET", "/merchandise/orders", cookie)).json()) as unknown[];
+    expect(orders).toHaveLength(1);
+  });
+
+  test("batas laju: pesanan publik kelebihan kuota dijawab 429", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, {
+      ssbName: `R ${uid}`,
+      slug: `r-${uid}`,
+      adminName: "Admin",
+      email: `admin-r-${uid}@uji.test`,
+      password: "kata-sandi-panjang-1",
+    });
+    expect(reg.status).toBe(201);
+    const { ssbId } = (await reg.json()) as { ssbId: string };
+    ssbIds.push(ssbId);
+    const isi = { items: [{ productId: randomUUID(), quantity: 1 }], buyerName: "Pembeli", buyerWhatsapp: "08123456789", shippingAddress: "Alamat pembeli 789" };
+    for (let i = 0; i < 10; i++) {
+      // Produk tidak ada: 404 tetap dihitung kuota, tapi tidak pernah 429 sampai kuota habis.
+      const res = await app.request(`/public/merchandise/orders?ssb=r-${uid}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(isi),
+      });
+      expect(res.status).toBe(404);
+    }
+    const res11 = await app.request(`/public/merchandise/orders?ssb=r-${uid}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(isi),
+    });
+    expect(res11.status).toBe(429);
+    // Slug berbeda tetap punya kuotanya sendiri.
+    expect((await call("GET", "/public/merchandise/products?ssb=h-" + uid)).status).toBe(200);
+  });
 });
