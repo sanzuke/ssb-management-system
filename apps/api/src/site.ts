@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
@@ -26,6 +26,8 @@ import { HttpError } from "./errors";
 import { createRateLimiter } from "./rate-limit";
 import { insertPlayer } from "./players";
 import { zv } from "./validator";
+import { kirimPesanTrial } from "./trial-notify";
+import type { Logger } from "./logger";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const notFound = (what: string) => new HttpError(404, "not_found", `${what} tidak ditemukan`);
@@ -49,7 +51,7 @@ const trialSelect = (tx: Tx) =>
     .select({ t: schema.trialRegistration, kuName: schema.ageGroup.name, playerName: schema.player.fullName })
     .from(schema.trialRegistration)
     .leftJoin(schema.ageGroup, and(eq(schema.ageGroup.ssbId, schema.trialRegistration.ssbId), eq(schema.ageGroup.id, schema.trialRegistration.ageGroupId)))
-    .leftJoin(schema.player, and(eq(schema.player.ssbId, schema.trialRegistration.ssbId), eq(schema.player.id, schema.trialRegistration.playerId)));
+    .leftJoin(schema.player, and(eq(schema.player.ssbId, schema.trialRegistration.ssbId), eq(schema.player.id, schema.trialRegistration.playerId), isNull(schema.player.deletedAt)));
 
 const toTrialRow = ({ t: r, kuName, playerName }: Awaited<ReturnType<typeof trialSelect>>[number]): TrialRow => ({
   id: r.id,
@@ -239,7 +241,15 @@ export function siteRoutes(db: Db, opts: { webUrl: string }) {
 }
 
 /** Origin landing yang boleh memanggil API publik dari browser (CORS). Kosong = tidak ada. */
-export type PublicSiteOptions = { landingOrigins: string[]; trialLimit?: { perIp: number; perSsb: number; windowMs: number } };
+export type PublicSiteOptions = {
+  landingOrigins: string[];
+  trialLimit?: { perIp: number; perSsb: number; windowMs: number };
+  /** Kunci pembuka token Fonnte; kosong = pesan WhatsApp pendaftar tidak pernah dikirim. */
+  whatsappSecret?: string;
+  logger?: Logger;
+  /** Pengait untuk tes: menerima janji pengiriman pesan trial yang berjalan di latar belakang, supaya bisa ditunggu tanpa jeda waktu. */
+  onPesanTrial?: (selesai: Promise<void>) => void;
+};
 
 /**
  * API publik untuk landing page, tanpa sesi. SSB dikenali dari kode SSB di alamat, bukan dari input lain.
@@ -343,6 +353,11 @@ export function publicSiteRoutes(db: Db, opts: PublicSiteOptions) {
         throw new HttpError(500, "code_collision", "Gagal membuat kode pendaftaran. Coba lagi");
       });
       if (!code) throw notFound("Situs");
+      // Pesan WhatsApp tidak ditunggu dan tidak memengaruhi hasil pendaftaran; kegagalannya hanya dicatat di log.
+      if (opts.whatsappSecret) {
+        const selesai = kirimPesanTrial(db, { secret: opts.whatsappSecret, logger: opts.logger }, ssbId, { code, childName: b.childName, parentName: b.parentName, phone: b.phone });
+        opts.onPesanTrial?.(selesai);
+      }
       return c.json({ code }, 201);
     });
 }

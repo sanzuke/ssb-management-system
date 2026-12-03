@@ -136,7 +136,7 @@ export function whatsappSettingRoutes(db: Db, opts: { secret: string }) {
         return c.json({ ok: true, ids: hasil.ids });
       })
 
-      // Pengaturan pesan untuk pendaftar trial. Hanya menyimpan pengaturan; pengiriman otomatisnya belum dijalankan server.
+      // Pengaturan pesan untuk pendaftar trial; dipakai oleh pengiriman otomatis di apps/api/src/trial-notify.ts.
       .get("/whatsapp/trial-settings", requirePermission("trial.manage"), async (c) => {
         return c.json(await bacaTrialWa(db, c.get("auth")!.member!.ssbId));
       })

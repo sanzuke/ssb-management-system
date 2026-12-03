@@ -42,6 +42,8 @@ export type AppDeps = {
   logger?: Logger;
   mailer?: Mailer | null;
   mailboxes?: MailboxAdmin | null;
+  /** Hanya untuk tes: menerima janji pengiriman pesan WhatsApp pendaftar trial yang berjalan di latar belakang. */
+  onPesanTrial?: (selesai: Promise<void>) => void;
   /** Pengirim push (FCM). null/kosong = push tidak aktif; tes memasang pengirim tiruan. */
   pusher?: Pusher | null;
   /** Hanya untuk tes: menerima janji pengiriman push yang berjalan di latar belakang. */
@@ -120,6 +122,9 @@ export function createApp(
             .split(",")
             .map((s) => s.trim())
             .filter(Boolean),
+          whatsappSecret: env.TOKEN_SECRET ?? env.SESSION_SECRET ?? "",
+          logger,
+          onPesanTrial: deps.onPesanTrial,
         }),
       )
       .route("/", mailboxRoutes(deps.mailboxes ?? null))

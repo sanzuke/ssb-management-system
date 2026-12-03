@@ -44,11 +44,11 @@ Nomor tujuan wali diambil dari data anggota. Nomor lokal `08...` otomatis diubah
 
 Pengiriman otomatis terjadwal (cron harian), laporan status pengiriman per pesan, dan pengiriman melalui penyedia lain (Twilio, Meta Cloud API). Lapisan di server dibuat netral: `apps/api/src/fonnte.ts` satu-satunya bagian yang tahu Fonnte, jadi menambah penyedia lain berarti menambah satu modul serupa.
 
-## Pesan untuk pendaftar trial (migrasi 0035, baru pengaturan)
+## Pesan untuk pendaftar trial (migrasi 0035)
 
 Di bagian **Pesan untuk pendaftar trial** pada menu **WhatsApp** (tombol **Pengaturan WhatsApp** di halaman Pendaftar membukanya) tersimpan pengaturan pesan lewat Fonnte untuk pendaftar trial. Token yang dipakai sama dengan bagian koneksi di halaman yang sama; tanpa token, pengaturan tidak bisa dinyalakan (409 `no_token`), dan menghapus token mematikan semuanya.
 
-**Yang belum ada: server belum mengirim pesan apa pun ke pendaftar.** Pengaturan ini hanya disimpan, siap dipakai saat pengiriman otomatis dipasang di `POST /public/site/:slug/trial`. Satu-satunya pengiriman nyata di layar ini adalah tombol "Kirim pesan uji ke nomor admin", yang memakai `POST /whatsapp/test`.
+**Pengiriman otomatis sudah terpasang** (`apps/api/src/trial-notify.ts`, dipanggil dari `POST /public/site/:slug/trial` setelah pendaftaran tersimpan). Pesan dikirim di latar belakang: pendaftar tidak menunggu dan kegagalan Fonnte tidak mengubah hasil pendaftaran. Hasil tiap pengiriman hanya dicatat di log (`trial_wa_konfirmasi_terkirim`, `trial_wa_konfirmasi_gagal`, `trial_wa_admin_terkirim`, `trial_wa_admin_gagal`, `trial_wa_konfirmasi_dilewati`, tanpa token dan tanpa isi pesan); tidak ada percobaan ulang dan status per pendaftar belum disimpan. Pagar penyalahgunaan: karena formulir publik, konfirmasi ke orang tua dilewati bila nomor yang sama sudah mendaftar dalam 24 jam terakhir (pemberitahuan admin tetap terkirim), dan batas laju pendaftaran (5 per jam per IP, 100 per jam per SSB) tetap berlaku. Pendaftar bot (kolom jebakan terisi) tidak memicu pesan. Belum pernah dicoba dengan token Fonnte asli; tes memakai Fonnte palsu.
 
 | Pengaturan | Kolom `whatsapp_setting` | Isi |
 |---|---|---|

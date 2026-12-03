@@ -9,6 +9,26 @@ dist/
 coverage/
 uploads/
 
+# Skill agent
+.claude
+.agent*
+.code*
+.continue*
+.cursor
+.factory
+.gemini
+.github
+.kilocode
+.qoder
+.kiro
+.opencode
+.roo
+.warp
+.windsurf
+.trae
+.augment
+
+
 # Kredensial server, jangan di-commit
 docs/krendensial.txt
 

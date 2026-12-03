@@ -15,7 +15,7 @@ const CONTOH = { wali: "Bu Sari", anak: "Rafi Pratama", kode: "TRL-AB12CD" };
 
 /**
  * Pengaturan pesan WhatsApp (Fonnte) untuk pendaftar trial: konfirmasi ke orang tua dan pemberitahuan ke admin.
- * Token Fonnte diisi di bagian koneksi pada halaman yang sama. Bagian ini hanya menyimpan pengaturan; server belum mengirim pesan otomatis.
+ * Token Fonnte diisi di bagian koneksi pada halaman yang sama. Pengiriman otomatisnya ada di apps/api/src/trial-notify.ts.
  * `muatUlang` dinaikkan halaman setiap token berubah supaya status token di sini ikut segar.
  */
 export default function WaPendaftarPengaturan(props: { ssbName: string; muatUlang: number }) {
@@ -99,7 +99,7 @@ export default function WaPendaftarPengaturan(props: { ssbName: string; muatUlan
         </Show>
       </p>
       <div class="info" role="note">
-        Pengaturan ini baru disimpan. Pengiriman otomatis ke pendaftar baru belum dijalankan oleh sistem, jadi belum ada pesan yang terkirim.
+        Pesan dikirim otomatis lewat Fonnte setiap ada pendaftar trial baru dari landing page, sesuai pilihan di bawah. Pesan ke orang tua dilewati bila nomor yang sama sudah mendaftar dalam 24 jam terakhir.
       </div>
       <Show when={galat()}>
         <div class="peringatan" role="alert">
