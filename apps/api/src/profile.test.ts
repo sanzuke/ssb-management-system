@@ -102,6 +102,40 @@ run("profil sendiri: nama, WhatsApp, dan foto", () => {
     expect((await call("GET", "/auth/me/photo", cookie)).status).toBe(404);
   });
 
+  test("hapus akun ikut menghapus berkas foto profil", async () => {
+    const login = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: `a-${uid}@uji.test`, password: PASS }),
+    });
+    const admin = login.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("ssb_session="))!
+      .split(";")[0]!;
+    const inv = (await (await call("POST", "/invitations", admin, { role: "orang_tua" })).json()) as { token: string };
+    const email = `ortu-${uid}@uji.test`;
+    const acc = await app.request(`/invitations/${inv.token}/accept`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Orang Tua Uji", email, password: PASS }),
+    });
+    expect(acc.status).toBe(201);
+    const ortu = acc.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("ssb_session="))!
+      .split(";")[0]!;
+
+    expect((await upload(ortu, PNG)).status).toBe(200);
+    const files = () => (existsSync(join(dir, ssbId)) ? readdirSync(join(dir, ssbId)) : []);
+    expect(files()).toHaveLength(1);
+
+    expect((await call("POST", "/auth/delete-account", ortu, { confirm: "salah-salah-1" })).status).toBe(400);
+    expect(files()).toHaveLength(1);
+    expect((await call("POST", "/auth/delete-account", ortu, { confirm: PASS })).status).toBe(200);
+    expect(files()).toHaveLength(0);
+    expect((await call("GET", "/auth/me", ortu)).status).toBe(401);
+  });
+
   test("tanpa login ditolak", async () => {
     expect((await app.request("/auth/me/photo")).status).toBe(401);
   });

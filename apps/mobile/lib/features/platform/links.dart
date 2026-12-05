@@ -51,6 +51,10 @@ Uri invitationUrl(String token) => Uri.parse('$webUrl/undangan/$token');
 /// Alamat halaman lupa kata sandi di web.
 Uri forgotPasswordUrl() => Uri.parse('$webUrl/lupa-sandi');
 
+/// Kebijakan privasi dan halaman hapus akun (publik; dipakai juga di formulir Play Store).
+Uri privacyUrl() => Uri.parse('$webUrl/privasi');
+Uri deleteAccountUrl() => Uri.parse('$webUrl/hapus-akun');
+
 /// Alamat awal login Google untuk aplikasi; server membalas dengan `ssbapp://auth?...` setelah selesai.
 Uri googleStartUrl(String apiBase) => Uri.parse('$apiBase/auth/google/start').replace(queryParameters: {'intent': 'login', 'mobile': '1'});
 

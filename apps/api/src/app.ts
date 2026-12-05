@@ -152,7 +152,7 @@ export function createApp(
           landingIndexPath: env.LANDING_INDEX_PATH ?? "./landing-index.html",
         }),
       )
-      .route("/", memberRoutes(db))
+      .route("/", memberRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", assessmentRoutes(db, { notifier, uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", badgeRoutes(db))
       .route("/", injuryRoutes(db))
@@ -161,7 +161,7 @@ export function createApp(
       .route("/", calendarRoutes(db))
       .route("/", fundraisingRoutes(db))
       .route("/", marketValueRoutes(db))
-      .route("/", memberRoutes(db))
+      .route("/", memberRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       // Daftar anggota SSB sendiri; hanya admin SSB.
       .get("/users", requirePermission("user.list"), async (c) => {
         const m = c.get("auth")!.member!;

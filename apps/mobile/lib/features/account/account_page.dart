@@ -10,6 +10,7 @@ import '../../core/session.dart';
 import '../../core/widgets.dart';
 import '../extras/extras_menu.dart';
 import '../platform/biometric.dart';
+import '../platform/links.dart';
 import '../platform/outbox_notices.dart';
 import '../platform/push_service.dart';
 import 'account_dialogs.dart';
@@ -223,6 +224,14 @@ class _AccountPageState extends State<AccountPage> {
         const SizedBox(height: 16),
         OutlinedButton.icon(onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('Keluar')),
         const SizedBox(height: 8),
+        Center(
+          child: TextButton(
+            onPressed: () async {
+              if (!await openExternal(privacyUrl()) && context.mounted) showMessage(context, 'Tidak bisa membuka browser.');
+            },
+            child: const Text('Kebijakan privasi'),
+          ),
+        ),
         TextButton.icon(
           onPressed: () => DeleteAccountDialog.show(context),
           style: TextButton.styleFrom(foregroundColor: scheme.error),

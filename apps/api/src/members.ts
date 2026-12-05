@@ -8,6 +8,7 @@ import { requireAccount, requirePermission, type AppEnv } from "./auth/middlewar
 import { verifyPassword } from "./auth/password";
 import { SESSION_COOKIE } from "./auth/session";
 import { listMemberships } from "./auth/service";
+import { photoStore } from "./photo";
 import { jenisStaf, kodeId, nextId } from "./id-number";
 import { zv } from "./validator";
 
@@ -55,7 +56,8 @@ async function bacaAnggota(db: Db, ssbId: string, selfUserId: string, userId?: s
     .sort((a, b) => urutanPeran[a.role] - urutanPeran[b.role] || a.name.localeCompare(b.name));
 }
 
-export function memberRoutes(db: Db) {
+export function memberRoutes(db: Db, opts: { uploadDir: string }) {
+  const store = photoStore(opts.uploadDir);
   const adaAdminLain = async (ssbId: string, userId: string) =>
     withTenant(db, ssbId, async (tx) => {
       const [r] = await tx
@@ -137,7 +139,16 @@ export function memberRoutes(db: Db) {
         if (sendiri.length > 0)
           throw new HttpError(409, "sole_admin", `Anda satu-satunya admin di ${sendiri.join(", ")}. Jadikan anggota lain admin dulu sebelum menghapus akun`);
 
+        // Foto profil di tiap SSB ikut dihapus bersama akun; kuncinya dibaca sebelum barisnya hilang.
+        const fotoLama: string[] = [];
+        for (const mem of await listMemberships(db, a.accountId)) {
+          const [u] = await withTenant(db, mem.ssbId, (tx) =>
+            tx.select({ key: schema.appUser.photoKey }).from(schema.appUser).where(eq(schema.appUser.id, mem.userId)).limit(1),
+          );
+          if (u?.key) fotoLama.push(u.key);
+        }
         await db.delete(schema.account).where(eq(schema.account.id, a.accountId));
+        for (const key of fotoLama) await store.remove(key);
         deleteCookie(c, SESSION_COOKIE, { path: "/" });
         return c.json({ ok: true });
       })

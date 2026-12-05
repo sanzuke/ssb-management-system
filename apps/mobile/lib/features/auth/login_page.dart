@@ -209,6 +209,7 @@ class _LoginPageState extends State<LoginPage> {
                       style: TextStyle(color: scheme.outline, fontSize: 13),
                     ),
                     TextButton(onPressed: _askInvitation, child: const Text('Punya tautan undangan?')),
+                    TextButton(onPressed: () => _openWeb(privacyUrl()), child: const Text('Kebijakan privasi')),
                   ],
                 ),
               ),
