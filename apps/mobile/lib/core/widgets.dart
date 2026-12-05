@@ -25,7 +25,9 @@ class LoadViewState<T> extends State<LoadView<T>> {
 
   Future<void> reload() {
     final f = widget.load();
-    setState(() => _future = f);
+    setState(() {
+      _future = f;
+    });
     return f.then((_) {}, onError: (_) {});
   }
 
@@ -127,6 +129,28 @@ class PlayerAvatar extends StatelessWidget {
       radius: radius,
       backgroundColor: scheme.primaryContainer,
       foregroundImage: photoV == null ? null : NetworkImage('$apiUrl/players/$id/photo?v=$photoV', headers: api.authHeaders),
+      onForegroundImageError: photoV == null ? null : (_, _) {},
+      child: Text(initials(name), style: TextStyle(color: scheme.onPrimaryContainer, fontSize: radius * 0.7, fontWeight: FontWeight.w600)),
+    );
+  }
+}
+
+/// Foto profil sendiri dari API (butuh token) atau inisial bila belum ada foto.
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({super.key, required this.name, required this.photoV, this.radius = 28});
+
+  final String name;
+  final String? photoV;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final api = context.read<SessionController>().api;
+    final scheme = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: scheme.primaryContainer,
+      foregroundImage: photoV == null ? null : NetworkImage('$apiUrl/auth/me/photo?v=$photoV', headers: api.authHeaders),
       onForegroundImageError: photoV == null ? null : (_, _) {},
       child: Text(initials(name), style: TextStyle(color: scheme.onPrimaryContainer, fontSize: radius * 0.7, fontWeight: FontWeight.w600)),
     );

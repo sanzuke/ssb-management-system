@@ -85,7 +85,7 @@ class _NewsListPageState extends State<NewsListPage> {
                     const SizedBox(height: 12),
                     Text('Belum ada berita.', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
                   ] else ...[
-                    for (final n in _items) _NewsCard(item: n),
+                    for (final n in _items) NewsCard(item: n),
                     if (_items.length < _total)
                       Center(
                         child: _more
@@ -101,8 +101,9 @@ class _NewsListPageState extends State<NewsListPage> {
   }
 }
 
-class _NewsCard extends StatelessWidget {
-  const _NewsCard({required this.item});
+/// Kartu berita: sampul, kategori dan tanggal, judul, dan ringkasan. Dipakai di daftar berita dan beranda.
+class NewsCard extends StatelessWidget {
+  const NewsCard({super.key, required this.item});
 
   final NewsItem item;
 

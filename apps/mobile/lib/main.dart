@@ -10,6 +10,7 @@ import 'core/api.dart';
 import 'core/outbox.dart';
 import 'core/repository.dart';
 import 'core/session.dart';
+import 'features/platform/biometric.dart';
 import 'features/platform/google_login.dart';
 import 'features/platform/outbox_notices.dart';
 import 'features/platform/push_service.dart';
@@ -23,6 +24,8 @@ Future<void> main() async {
   final push = PushService(api, session, await SharedPreferences.getInstance());
   final notices = OutboxNotices(outbox);
   final google = GoogleLoginController(session)..start();
+  final biometric = BiometricController();
+  unawaited(biometric.start());
   // Perangkat push dicabut lebih dulu (butuh token yang masih berlaku), lalu antrean offline dikosongkan.
   session.onLogout.add(push.unregister);
   session.onLogout.add(outbox.clear);
@@ -44,6 +47,7 @@ Future<void> main() async {
         ChangeNotifierProvider<PushService>.value(value: push),
         ChangeNotifierProvider<OutboxNotices>.value(value: notices),
         ChangeNotifierProvider<GoogleLoginController>.value(value: google),
+        ChangeNotifierProvider<BiometricController>.value(value: biometric),
       ],
       child: const SsbApp(),
     ),

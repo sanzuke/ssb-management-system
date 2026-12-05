@@ -65,7 +65,7 @@ class _HomeShellState extends State<HomeShell> {
     }
     return [
       _Tab('beranda', 'Beranda', Icons.home_outlined, Icons.home, ParentHomePage(onOpenInvoices: () => setState(() => _index = 3))),
-      _Tab('kartu', 'Kartu', Icons.badge_outlined, Icons.badge, KidTab(builder: (_, k) => PlayerCardPage(playerId: k.id, embedded: true))),
+      _Tab('kartu', 'Kartu', Icons.badge_outlined, Icons.badge, KidTab(swipe: true, builder: (_, k) => PlayerCardPage(playerId: k.id, embedded: true))),
       _Tab('rapor', 'Rapor', Icons.analytics_outlined, Icons.analytics, KidTab(builder: (_, k) => ReportPage(playerId: k.id, embedded: true))),
       const _Tab('spp', 'SPP', Icons.payments_outlined, Icons.payments, InvoicesPage()),
       account,

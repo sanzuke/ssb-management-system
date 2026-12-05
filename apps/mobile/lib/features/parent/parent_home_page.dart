@@ -5,15 +5,17 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/models_news.dart';
 import '../../core/repo_extras.dart';
 import '../../core/repository.dart';
 import '../../core/session.dart';
 import 'kid_selection.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../news/news_page.dart';
 
 class _HomeData {
-  _HomeData(this.kids, this.attendance, this.sessions, this.invoices);
+  _HomeData(this.kids, this.attendance, this.sessions, this.invoices, this.news);
 
   final List<PlayerSummary> kids;
   final List<AttendanceRow> attendance;
@@ -21,6 +23,9 @@ class _HomeData {
 
   /// Null bila tagihan gagal dimuat; itu tidak boleh mengganggu beranda.
   final List<Invoice>? invoices;
+
+  /// Berita terbaru; kosong bila gagal dimuat, supaya beranda tidak ikut gagal.
+  final List<NewsItem> news;
 }
 
 /// Salam menurut jam perangkat; dini hari (00-03) masih "malam".
@@ -43,7 +48,6 @@ class ParentHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final repo = context.read<Repository>();
-    final name = context.read<SessionController>().me?.name ?? '';
     final selection = context.watch<KidSelection>();
     return LoadView<_HomeData>(
       load: () async {
@@ -52,70 +56,138 @@ class ParentHomePage extends StatelessWidget {
           repo.attendanceSummary().then<List<AttendanceRow>>((v) => v, onError: (_) => <AttendanceRow>[]),
           repo.guardianSessions(),
           repo.invoices().then<List<Invoice>?>((v) => v, onError: (_) => null),
+          repo.latestNews().then<List<NewsItem>>((v) => v, onError: (_) => <NewsItem>[]),
         ]);
-        return _HomeData(r[0]! as List<PlayerSummary>, r[1]! as List<AttendanceRow>, r[2]! as List<GuardianSession>, r[3] as List<Invoice>?);
+        return _HomeData(r[0]! as List<PlayerSummary>, r[1]! as List<AttendanceRow>, r[2]! as List<GuardianSession>, r[3] as List<Invoice>?, r[4]! as List<NewsItem>);
       },
-      builder: (context, d) {
-        final scheme = Theme.of(context).colorScheme;
-        final many = d.kids.length > 1;
-        final kid = d.kids.isEmpty ? null : selection.pick(d.kids);
-        // Dengan beberapa anak, jadwal dan riwayat hanya untuk anak yang dipilih.
-        bool mine(GuardianSession s) => !many || s.playerId == kid?.id;
-        final upcoming = d.sessions.where((s) => mine(s) && s.date.compareTo(today()) >= 0).toList();
-        final recent = d.sessions.where((s) => mine(s) && s.date.compareTo(today()) < 0).toList().reversed.take(5).toList();
-        final open = (d.invoices ?? const <Invoice>[]).where((i) => i.open).toList();
-        final overdue = open.where((i) => i.overdue).length;
-        final sisa = open.fold<int>(0, (a, i) => a + i.remaining);
+      builder: (context, d) => _list(context, d, d.kids.isEmpty ? null : selection.pick(d.kids)),
+    );
+  }
 
-        return ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${_salam()}, ${name.split(' ').first}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-                  if (d.kids.isNotEmpty)
-                    Text(many ? 'Wali dari ${d.kids.map((k) => k.fullName.split(' ').first).join(' dan ')}' : 'Wali dari ${d.kids.first.fullName}', style: TextStyle(color: scheme.outline)),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (open.isNotEmpty)
-              Card(
-                color: overdue > 0 ? scheme.errorContainer : scheme.secondaryContainer,
-                child: ListTile(
-                  leading: const Icon(Icons.receipt_long),
-                  title: Text(overdue > 0 ? '$overdue tagihan SPP lewat jatuh tempo' : 'Ada tagihan SPP yang belum dibayar'),
-                  subtitle: Text('Sisa ${rupiah(sisa)}'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: onOpenInvoices,
-                ),
-              ),
-            if (d.kids.isNotEmpty) ...[
-              KidChips(
-                kids: kidOptions(d.kids),
-                selectedId: kid!.id,
-                onSelect: (id) => selection.select(id!),
-                padding: const EdgeInsets.only(bottom: 8),
-              ),
-              _KidCard(kid: kid, stat: d.attendance.where((a) => a.playerId == kid.id).firstOrNull),
+  /// Isi beranda untuk satu anak: jadwal dan riwayat hanya milik [kid]; salam, tagihan, dan berita sama untuk semua anak.
+  Widget _list(BuildContext context, _HomeData d, PlayerSummary? kid) {
+    final name = context.read<SessionController>().me?.name ?? '';
+    final scheme = Theme.of(context).colorScheme;
+    final many = d.kids.length > 1;
+    bool mine(GuardianSession s) => !many || s.playerId == kid?.id;
+    final upcoming = d.sessions.where((s) => mine(s) && s.date.compareTo(today()) >= 0).toList();
+    final recent = d.sessions.where((s) => mine(s) && s.date.compareTo(today()) < 0).toList().reversed.take(5).toList();
+    final open = (d.invoices ?? const <Invoice>[]).where((i) => i.open).toList();
+    final overdue = open.where((i) => i.overdue).length;
+    final sisa = open.fold<int>(0, (a, i) => a + i.remaining);
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 24),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${_salam()}, ${name.split(' ').first}', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+              if (d.kids.isNotEmpty)
+                Text(many ? 'Wali dari ${d.kids.map((k) => k.fullName.split(' ').first).join(' dan ')}' : 'Wali dari ${d.kids.first.fullName}', style: TextStyle(color: scheme.outline)),
             ],
-            if (upcoming.isNotEmpty) _NextSession(upcoming.first, many: false, laterCount: upcoming.length - 1),
-            _Heading('Riwayat sesi terakhir'),
-            if (recent.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada riwayat latihan.')),
-            if (recent.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: Column(children: [for (final s in recent) _HistoryRow(s, many: false)]),
-                ),
-              ),
-          ],
-        );
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (open.isNotEmpty)
+          Card(
+            color: overdue > 0 ? scheme.errorContainer : scheme.secondaryContainer,
+            child: ListTile(
+              leading: const Icon(Icons.receipt_long),
+              title: Text(overdue > 0 ? '$overdue tagihan SPP lewat jatuh tempo' : 'Ada tagihan SPP yang belum dibayar'),
+              subtitle: Text('Sisa ${rupiah(sisa)}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onOpenInvoices,
+            ),
+          ),
+        if (kid != null) ...[
+          KidChips(kids: kidOptions(d.kids), selectedId: kid.id, onSelect: (id) => context.read<KidSelection>().select(id!), padding: const EdgeInsets.only(bottom: 8)),
+          _KidSwiper(
+            kids: d.kids,
+            selected: kid,
+            onSelect: (k) => context.read<KidSelection>().select(k.id),
+            builder: (k) => _KidCard(kid: k, stat: d.attendance.where((a) => a.playerId == k.id).firstOrNull),
+          ),
+        ],
+        if (upcoming.isNotEmpty) _NextSession(upcoming.first, many: false, laterCount: upcoming.length - 1),
+        _Heading('Riwayat sesi terakhir'),
+        if (recent.isEmpty) const Padding(padding: EdgeInsets.all(8), child: Text('Belum ada riwayat latihan.')),
+        if (recent.isNotEmpty)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(children: [for (final s in recent) _HistoryRow(s, many: false)]),
+            ),
+          ),
+        if (d.news.isNotEmpty) ...[
+          _Heading('Berita terbaru'),
+          for (final n in d.news) NewsCard(item: n),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: () => context.push('/berita'), child: const Text('Lihat semua berita')),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Kartu anak yang bisa digeser ke samping untuk berpindah anak (dua anak atau lebih). Hanya bagian ini yang bergeser;
+/// bagian lain beranda tetap, dan jadwal serta riwayat di bawahnya mengikuti anak terpilih.
+class _KidSwiper extends StatefulWidget {
+  const _KidSwiper({required this.kids, required this.selected, required this.onSelect, required this.builder});
+
+  final List<PlayerSummary> kids;
+  final PlayerSummary selected;
+  final ValueChanged<PlayerSummary> onSelect;
+  final Widget Function(PlayerSummary kid) builder;
+
+  @override
+  State<_KidSwiper> createState() => _KidSwiperState();
+}
+
+class _KidSwiperState extends State<_KidSwiper> {
+  /// 1 bila pindah ke anak berikutnya (kartu baru masuk dari kanan), -1 bila ke sebelumnya.
+  int _dir = 1;
+
+  int _indexOf(PlayerSummary k) => widget.kids.indexWhere((x) => x.id == k.id);
+
+  @override
+  void didUpdateWidget(_KidSwiper old) {
+    super.didUpdateWidget(old);
+    final from = old.kids.indexWhere((x) => x.id == old.selected.id);
+    final to = _indexOf(widget.selected);
+    if (from != to) _dir = to > from ? 1 : -1;
+  }
+
+  void _go(int step) {
+    final i = _indexOf(widget.selected) + step;
+    if (i >= 0 && i < widget.kids.length) widget.onSelect(widget.kids[i]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final key = ValueKey(widget.selected.id);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: (d) {
+        final v = d.primaryVelocity ?? 0;
+        if (v < -300) _go(1);
+        if (v > 300) _go(-1);
       },
+      child: ClipRect(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          transitionBuilder: (child, anim) {
+            final entering = child.key == key;
+            return SlideTransition(position: Tween(begin: Offset(entering ? _dir.toDouble() : -_dir.toDouble(), 0), end: Offset.zero).animate(anim), child: child);
+          },
+          child: KeyedSubtree(key: key, child: widget.builder(widget.selected)),
+        ),
+      ),
     );
   }
 }

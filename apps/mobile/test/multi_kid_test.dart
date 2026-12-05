@@ -108,6 +108,39 @@ void main() {
     expect(find.text('RAPOR Rara Ayu'), findsOneWidget);
   });
 
+  testWidgets('kartu dua anak: digeser ke samping, chip dan pilihan ikut berpindah', (t) async {
+    final selection = KidSelection();
+    final widget = await app(t, KidTab(swipe: true, builder: (_, k) => Center(child: Text('KARTU ${k.fullName}'))), selection);
+    await t.pumpWidget(widget);
+    await settle(t);
+    expect(find.text('KARTU Dimas Arya'), findsOneWidget);
+
+    await t.fling(find.text('KARTU Dimas Arya'), const Offset(-300, 0), 1000);
+    await settle(t);
+    expect(find.text('KARTU Rara Ayu'), findsOneWidget);
+    expect(selection.id, 'k2');
+    expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Rara')).selected, isTrue);
+
+    await t.tap(find.widgetWithText(ChoiceChip, 'Dimas'));
+    await settle(t);
+    expect(find.text('KARTU Dimas Arya'), findsOneWidget);
+    expect(selection.id, 'k1');
+  });
+
+  testWidgets('beranda dua anak: digeser ke samping berpindah kartu anak', (t) async {
+    final selection = KidSelection();
+    final widget = await app(t, ParentHomePage(onOpenInvoices: () {}), selection);
+    await t.pumpWidget(widget);
+    await settle(t);
+    expect(find.text('Dimas Arya'), findsOneWidget);
+    expect(find.text('Rara Ayu'), findsNothing);
+
+    await t.fling(find.text('Dimas Arya'), const Offset(-400, 0), 1500);
+    await settle(t);
+    expect(find.text('Rara Ayu'), findsOneWidget);
+    expect(selection.id, 'k2');
+  });
+
   testWidgets('SPP dua anak: total semua anak, lalu disaring per anak', (t) async {
     final widget = await app(t, const InvoicesPage(), KidSelection());
     await t.pumpWidget(widget);

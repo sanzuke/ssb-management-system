@@ -1,5 +1,6 @@
 import 'api.dart';
 import 'models.dart';
+import 'models_news.dart';
 
 /// Akses data per layar. Semua endpoint sudah ada di API web; izin dan batas data
 /// (KU pelatih, anak orang tua) ditegakkan server.
@@ -46,4 +47,7 @@ class Repository {
   }
 
   Future<List<Invoice>> invoices() async => _list(await api.get('/invoices'), Invoice.fromJson);
+
+  /// Berita terbaru untuk beranda (terbit, terbaru dulu).
+  Future<List<NewsItem>> latestNews({int limit = 3}) async => NewsPage.fromJson(await api.get('/news', query: {'page': '1', 'pageSize': '$limit'}) as Map<String, dynamic>).items;
 }

@@ -38,9 +38,39 @@ class PlayerCardPage extends StatelessWidget {
               Text('Tunjukkan ke pelatih saat tiba di lapangan untuk presensi otomatis.', textAlign: TextAlign.center, style: TextStyle(color: scheme.outline)),
               const SizedBox(height: 12),
               OutlinedButton.icon(onPressed: () => context.push('/siswa/${p.id}'), icon: const Icon(Icons.person_outline), label: const Text('Lihat profil')),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(onPressed: () => _showQr(context, p), icon: const Icon(Icons.qr_code_2), label: const Text('Tampilkan QR code')),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// QR verifikasi ditampilkan terpisah dari kartu, lengkap dengan nama dan nomor anggota.
+  void _showQr(BuildContext context, PlayerCard p) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(p.fullName, textAlign: TextAlign.center),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(p.memberNo ?? 'Belum ada nomor', style: TextStyle(color: Theme.of(ctx).colorScheme.outline)),
+            const SizedBox(height: 16),
+            Semantics(
+              label: 'Kode QR ${p.fullName}, nomor anggota ${p.memberNo ?? 'belum ada'}',
+              child: SizedBox(
+                width: 240,
+                height: 240,
+                child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id), backgroundColor: Colors.white, padding: const EdgeInsets.all(8), errorCorrectionLevel: QrErrorCorrectLevel.M),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Scan untuk verifikasi', style: TextStyle(fontSize: 12)),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
       ),
     );
   }
@@ -112,7 +142,10 @@ class _IdCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      AspectRatio(
+                      Center(
+                        child: FractionallySizedBox(
+                          heightFactor: 0.82,
+                          child: AspectRatio(
                         aspectRatio: 0.78,
                         child: Container(
                           decoration: BoxDecoration(color: const Color(0xFF1F1F1F), borderRadius: BorderRadius.circular(12 * k), border: Border.all(color: Colors.white, width: 3 * k)),
@@ -129,6 +162,8 @@ class _IdCard extends StatelessWidget {
                                   height: double.infinity,
                                   errorBuilder: (_, _, _) => Text(initials(p.fullName), style: t(40, c: _emas)),
                                 ),
+                        ),
+                          ),
                         ),
                       ),
                       SizedBox(width: 18 * k),
@@ -147,23 +182,6 @@ class _IdCard extends StatelessWidget {
                             SizedBox(height: 8 * k),
                             Row(children: [field('NISN', p.nisn ?? '-'), field('Status', p.statusLabel)]),
                           ],
-                        ),
-                      ),
-                      SizedBox(width: 14 * k),
-                      Semantics(
-                        label: 'Kode QR ${p.fullName}, nomor anggota ${p.memberNo ?? 'belum ada'}',
-                        child: Container(
-                          width: 112 * k,
-                          padding: EdgeInsets.all(8 * k),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14 * k)),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Expanded(child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id), backgroundColor: Colors.white, padding: EdgeInsets.zero, errorCorrectionLevel: QrErrorCorrectLevel.M)),
-                              SizedBox(height: 4 * k),
-                              Text('SCAN UNTUK VERIFIKASI', textAlign: TextAlign.center, style: t(8, c: const Color(0xFF5C5C5C), ls: 0.8)),
-                            ],
-                          ),
                         ),
                       ),
                     ],

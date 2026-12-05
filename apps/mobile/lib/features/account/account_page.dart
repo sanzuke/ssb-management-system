@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/dialogs.dart';
 import '../../core/outbox.dart';
+import '../../core/repo_extras.dart';
 import '../../core/session.dart';
 import '../../core/widgets.dart';
 import '../extras/extras_menu.dart';
+import '../platform/biometric.dart';
 import '../platform/outbox_notices.dart';
 import '../platform/push_service.dart';
 import 'account_dialogs.dart';
@@ -36,6 +39,47 @@ class _AccountPageState extends State<AccountPage> {
     if (ok && mounted) await context.read<SessionController>().logout();
   }
 
+  /// Foto profil: ambil dari kamera atau galeri (diperkecil di perangkat supaya muat batas 2 MB), atau hapus.
+  Future<void> _changePhoto() async {
+    final session = context.read<SessionController>();
+    final repo = ExtrasRepository.of(context);
+    final hasPhoto = session.me?.photoV != null;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Ambil foto'), onTap: () => Navigator.pop(c, 'camera')),
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Pilih dari galeri'), onTap: () => Navigator.pop(c, 'gallery')),
+            if (hasPhoto) ListTile(leading: const Icon(Icons.delete_outline), title: const Text('Hapus foto'), onTap: () => Navigator.pop(c, 'delete')),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    try {
+      if (choice == 'delete') {
+        await repo.deleteMyPhoto();
+      } else {
+        final file = await ImagePicker().pickImage(source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery, maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
+        if (file == null) return;
+        await repo.uploadMyPhoto(await file.readAsBytes(), file.name);
+      }
+      await session.refresh();
+      if (mounted) showMessage(context, choice == 'delete' ? 'Foto dihapus.' : 'Foto profil disimpan.');
+    } catch (e) {
+      if (mounted) showMessage(context, errorText(e));
+    }
+  }
+
+  Future<void> _toggleBiometric(BiometricController bio, bool value) async {
+    if (!value) return bio.disable();
+    final email = context.read<SessionController>().me?.email;
+    if (email == null) return;
+    if (await EnableBiometricDialog.show(context, email: email) && mounted) showMessage(context, 'Masuk biometrik aktif. Dipakai di halaman masuk.');
+  }
+
   Future<void> _toggleNotifications(PushService push, bool value) async {
     await push.setEnabled(value);
     if (mounted && value && push.permissionDenied) {
@@ -53,6 +97,7 @@ class _AccountPageState extends State<AccountPage> {
   Widget build(BuildContext context) {
     final s = context.watch<SessionController>();
     final push = context.watch<PushService>();
+    final bio = context.watch<BiometricController>();
     final outbox = context.watch<Outbox>();
     final notices = context.watch<OutboxNotices>();
     final scheme = Theme.of(context).colorScheme;
@@ -70,9 +115,29 @@ class _AccountPageState extends State<AccountPage> {
       children: [
         Card(
           child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.person)),
+            leading: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ProfileAvatar(name: me?.name ?? '', photoV: me?.photoV),
+                Positioned(
+                  right: -4,
+                  bottom: -4,
+                  child: CircleAvatar(radius: 11, backgroundColor: scheme.primary, child: Icon(Icons.photo_camera, size: 13, color: scheme.onPrimary)),
+                ),
+              ],
+            ),
             title: Text(me?.name ?? ''),
             subtitle: Text(me?.email ?? ''),
+            trailing: active == null
+                ? null
+                : IconButton(
+                    tooltip: 'Ubah nama',
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () async {
+                      if (await EditNameDialog.show(context, current: me?.name ?? '') && context.mounted) showMessage(context, 'Nama disimpan.');
+                    },
+                  ),
+            onTap: active == null ? null : _changePhoto,
           ),
         ),
         if (active != null)
@@ -96,6 +161,14 @@ class _AccountPageState extends State<AccountPage> {
                 value: push.available && push.enabled && !push.permissionDenied,
                 onChanged: push.available ? (v) => _toggleNotifications(push, v) : null,
               ),
+              if (s.hasPassword)
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint),
+                  title: const Text('Masuk dengan biometrik'),
+                  subtitle: Text(!bio.available ? 'Perangkat belum punya sidik jari atau wajah terdaftar' : bio.enabled ? 'Aktif di perangkat ini' : 'Mati di perangkat ini'),
+                  value: bio.enabled,
+                  onChanged: bio.available ? (v) => _toggleBiometric(bio, v) : null,
+                ),
               if (active != null)
                 ListTile(
                   leading: const Icon(Icons.chat_outlined),

@@ -52,12 +52,13 @@ class Membership {
 }
 
 class Me {
-  Me({required this.name, required this.email, required this.whatsapp, required this.active, required this.memberships});
+  Me({required this.name, required this.email, required this.whatsapp, required this.photoV, required this.active, required this.memberships});
 
   factory Me.fromJson(Map<String, dynamic> j) => Me(
         name: j['name'] as String,
         email: j['email'] as String,
         whatsapp: j['whatsapp'] as String?,
+        photoV: j['photoV'] as String?,
         active: j['active'] == null ? null : Membership.fromJson(j['active'] as Map<String, dynamic>),
         memberships: [for (final m in j['memberships'] as List) Membership.fromJson(m as Map<String, dynamic>)],
       );
@@ -65,6 +66,9 @@ class Me {
   final String name;
   final String email;
   final String? whatsapp;
+
+  /// Versi foto profil di SSB aktif untuk `?v=` pada URL foto; null bila belum ada foto.
+  final String? photoV;
   final Membership? active;
   final List<Membership> memberships;
 }

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/session.dart';
 import '../../core/widgets.dart';
+import '../../core/api.dart';
+import '../platform/biometric.dart';
 import '../platform/google_login.dart';
 import '../platform/links.dart';
 
@@ -39,6 +41,32 @@ class _LoginPageState extends State<LoginPage> {
       await context.read<SessionController>().login(_email.text, _password.text);
     } catch (e) {
       if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Buka kunci dengan sidik jari atau wajah, lalu masuk memakai kredensial tersimpan.
+  /// Kata sandi yang sudah berubah (401) mematikan masuk biometrik supaya tidak gagal terus.
+  Future<void> _biometric() async {
+    final bio = context.read<BiometricController>();
+    final session = context.read<SessionController>();
+    context.read<GoogleLoginController>().clearError();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final c = await bio.unlock();
+      if (c == null) return;
+      await session.login(c.email, c.password);
+    } catch (e) {
+      if (e is ApiException && e.isUnauthorized) {
+        await bio.disable();
+        if (mounted) setState(() => _error = 'Kata sandi berubah. Masuk dengan kata sandi, lalu aktifkan lagi biometrik di Akun.');
+      } else if (mounted) {
+        setState(() => _error = errorText(e));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -98,6 +126,7 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final google = context.watch<GoogleLoginController>();
+    final bio = context.watch<BiometricController>();
     final busy = _busy || google.busy;
     final error = _error ?? google.error;
     return Scaffold(
@@ -157,6 +186,15 @@ class _LoginPageState extends State<LoginPage> {
                       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                       child: _busy ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Masuk'),
                     ),
+                    if (bio.enabled) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: busy ? null : _biometric,
+                        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                        icon: const Icon(Icons.fingerprint),
+                        label: const Text('Masuk dengan biometrik'),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: busy ? null : google.open,

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
 import '../../core/session.dart';
+import '../platform/biometric.dart';
 import '../../core/widgets.dart';
 
 /// Nomor WhatsApp seperti di `whatsappSchema` (packages/shared): spasi, strip, dan kurung dibuang,
@@ -102,7 +103,38 @@ class _Invalid implements Exception {
   final String message;
 }
 
-/// Mengubah nomor WhatsApp di SSB aktif (`PATCH /me`). Kosong menghapus nomor.
+/// Mengubah nama tampilan di SSB aktif (`PATCH /auth/me`), sama dengan nama yang dilihat admin di daftar anggota.
+class EditNameDialog {
+  static Future<bool> show(BuildContext context, {required String current}) async {
+    final field = TextEditingController(text: current);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _FormDialog(
+        title: 'Ubah nama',
+        controllers: [field],
+        confirmLabel: 'Simpan',
+        builder: (_) => TextField(
+          controller: field,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Nama lengkap', border: OutlineInputBorder()),
+        ),
+        submit: (c) async {
+          final name = field.text.trim();
+          if (name.length < 2) throw _Invalid('Nama minimal 2 karakter.');
+          if (name.length > 120) throw _Invalid('Nama maksimal 120 karakter.');
+          final api = c.read<ApiClient>();
+          final session = c.read<SessionController>();
+          await api.patch('/auth/me', {'name': name});
+          await session.refresh();
+        },
+      ),
+    );
+    return ok ?? false;
+  }
+}
+
+/// Mengubah nomor WhatsApp di SSB aktif (`PATCH /auth/me`). Kosong menghapus nomor.
 class WhatsappDialog {
   static Future<bool> show(BuildContext context, {String? current}) async {
     final field = TextEditingController(text: current ?? '');
@@ -124,7 +156,7 @@ class WhatsappDialog {
           if (raw.isNotEmpty && value == null) throw _Invalid('Nomor WhatsApp tidak valid (8 sampai 15 angka).');
           final api = c.read<ApiClient>();
           final session = c.read<SessionController>();
-          await api.patch('/me', {'whatsapp': value});
+          await api.patch('/auth/me', {'whatsapp': value});
           await session.refresh();
         },
       ),
@@ -167,6 +199,7 @@ class ChangePasswordDialog {
           final api = c.read<ApiClient>();
           await api.post('/auth/change-password', {if (hasPassword) 'currentPassword': current.text, 'newPassword': next.text});
           await session.refresh();
+          if (c.mounted) await c.read<BiometricController>().disable();
         },
       ),
     );
@@ -205,6 +238,39 @@ class DeleteAccountDialog {
         submit: (c) async {
           if (confirm.text.isEmpty) throw _Invalid(hasPassword ? 'Isi kata sandi.' : 'Ketik email Anda.');
           await session.deleteAccount(confirm.text);
+          if (c.mounted) await c.read<BiometricController>().disable();
+        },
+      ),
+    );
+    return ok ?? false;
+  }
+}
+
+/// Mengaktifkan masuk biometrik: kata sandi diperiksa server (`POST /auth/token`) sebelum disimpan, lalu biometrik dikonfirmasi.
+class EnableBiometricDialog {
+  static Future<bool> show(BuildContext context, {required String email}) async {
+    final password = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => _FormDialog(
+        title: 'Aktifkan masuk biometrik',
+        confirmLabel: 'Aktifkan',
+        controllers: [password],
+        builder: (_) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Kata sandi disimpan aman di perangkat ini dan hanya dibuka dengan sidik jari atau wajah Anda. Masukkan kata sandi untuk melanjutkan.'),
+            const SizedBox(height: 12),
+            TextField(controller: password, obscureText: true, autofocus: true, decoration: const InputDecoration(labelText: 'Kata sandi', border: OutlineInputBorder())),
+          ],
+        ),
+        submit: (c) async {
+          if (password.text.isEmpty) throw _Invalid('Isi kata sandi.');
+          final api = c.read<ApiClient>();
+          final bio = c.read<BiometricController>();
+          await api.post('/auth/token', {'email': email, 'password': password.text});
+          if (!await bio.enable(email, password.text)) throw _Invalid('Verifikasi biometrik dibatalkan.');
         },
       ),
     );

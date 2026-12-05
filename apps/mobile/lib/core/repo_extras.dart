@@ -75,6 +75,18 @@ class ExtrasRepository {
     return body is Map<String, dynamic> ? PlayerDocument.tryParse(body) : null;
   }
 
+  /// Foto profil sendiri (JPG, PNG, atau WebP, maksimal 2 MB); tipe diperiksa server dari isi berkas.
+  Future<void> uploadMyPhoto(List<int> bytes, String filename) async {
+    final req = http.MultipartRequest('PUT', Uri.parse('$apiUrl/auth/me/photo'))
+      ..headers.addAll(api.authHeaders)
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    await _sendRaw(req, const Duration(seconds: 90));
+  }
+
+  Future<void> deleteMyPhoto() async {
+    await api.delete('/auth/me/photo');
+  }
+
   Future<void> deleteDocument(String playerId, String docId) async {
     await api.delete('${_docs(playerId)}/${Uri.encodeComponent(docId)}');
   }
