@@ -118,6 +118,8 @@ export const appUser = pgTable(
       .references(() => account.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     whatsapp: text("whatsapp"),
+    /** Kunci berkas foto profil (lihat apps/api/src/photo.ts); kosong bila belum ada foto. */
+    photoKey: text("photo_key"),
     role: userRole("role").notNull(),
     /** Persetujuan akun: "menunggu" (pemandu bakat yang baru mendaftar), "aktif", atau "ditolak". Akun lama dan undangan langsung aktif. */
     status: text("status").notNull().default("aktif"),

@@ -17,6 +17,7 @@ import {
 import type { Context } from "hono";
 import { HttpError } from "../errors";
 import { clientIp, createRateLimiter } from "../rate-limit";
+import { photoVersion } from "../photo";
 import { requireAccount, type AppEnv } from "./middleware";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { SESSION_COOKIE, hashToken, readSessionToken } from "./session";
@@ -139,7 +140,7 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
         const member = a.member
           ? await withTenant(db, a.member.ssbId, async (tx) => {
               const [u] = await tx
-                .select({ name: schema.appUser.name, whatsapp: schema.appUser.whatsapp })
+                .select({ name: schema.appUser.name, whatsapp: schema.appUser.whatsapp, photoKey: schema.appUser.photoKey })
                 .from(schema.appUser)
                 .where(eq(schema.appUser.id, a.member!.userId))
                 .limit(1);
@@ -154,19 +155,23 @@ export function authRoutes(db: Db, opts: { secureCookie: boolean }) {
           hasPassword: acc?.hasPassword != null,
           googleLinked: acc?.googleSub != null,
           whatsapp: member?.whatsapp ?? null,
+          photoV: photoVersion(member?.photoKey ?? null),
           active,
           memberships,
         };
         return c.json(me);
       })
 
-      // Ubah kontak sendiri pada keanggotaan di SSB aktif (nomor WhatsApp; kosong menghapus).
+      // Ubah nama dan/atau nomor WhatsApp sendiri pada keanggotaan di SSB aktif (nomor kosong menghapus).
       .patch("/me", requireAccount, zv("json", updateProfileSchema), async (c) => {
         const a = c.get("auth")!;
-        if (!a.member) throw new HttpError(400, "no_active_ssb", "Pilih SSB terlebih dulu");
-        const { whatsapp } = c.req.valid("json");
-        await withTenant(db, a.member.ssbId, (tx) => tx.update(schema.appUser).set({ whatsapp }).where(eq(schema.appUser.id, a.member!.userId)));
-        return c.json({ ok: true, whatsapp });
+        if (!a.member) throw new HttpError(400, "no_active_ssb", "Pilih SSB terlebih dahulu");
+        const { name, whatsapp } = c.req.valid("json");
+        const set = { ...(name !== undefined && { name }), ...(whatsapp !== undefined && { whatsapp }) };
+        const [row] = await withTenant(db, a.member.ssbId, (tx) =>
+          tx.update(schema.appUser).set(set).where(eq(schema.appUser.id, a.member!.userId)).returning({ name: schema.appUser.name, whatsapp: schema.appUser.whatsapp }),
+        );
+        return c.json({ ok: true, name: row?.name, whatsapp: row?.whatsapp ?? null });
       })
 
       // Pilih SSB aktif untuk sesi ini; hanya SSB tempat akun menjadi anggota.

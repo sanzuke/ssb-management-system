@@ -323,6 +323,13 @@
       "when": 1796146034198,
       "tag": "0045_soft_delete_siswa",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796437793146,
+      "tag": "0046_magenta_white_tiger",
+      "breakpoints": true
     }
   ]
 }

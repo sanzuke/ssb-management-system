@@ -6,6 +6,7 @@ import type { Health } from "@ssb/shared";
 import { errorBody, onError } from "./errors";
 import { loadAuth, requirePermission, type AppEnv } from "./auth/middleware";
 import { authRoutes } from "./auth/routes";
+import { profilePhotoRoutes } from "./profile-photo";
 import { googleRoutes } from "./auth/google-routes";
 import { createGoogleProvider, type GoogleProvider } from "./auth/google";
 import { feeRoutes } from "./fees";
@@ -92,7 +93,9 @@ export function createApp(
   app.notFound((c) => c.json(errorBody("not_found", "Tidak ditemukan"), 404));
 
   // Perlindungan CSRF untuk permintaan berbentuk form; cookie sesi juga SameSite=Lax.
-  app.use(csrf({ origin: env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()) }));
+  // Permintaan dengan token Bearer (aplikasi mobile, tanpa header Origin) dilewati: situs lain tidak bisa menyisipkan header Authorization.
+  const csrfGuard = csrf({ origin: env.ALLOWED_ORIGINS.split(",").map((s) => s.trim()) });
+  app.use((c, next) => (c.req.header("authorization")?.startsWith("Bearer ") ? next() : csrfGuard(c, next)));
   app.use(loadAuth(db));
 
   return (
@@ -104,6 +107,7 @@ export function createApp(
       .route("/", passwordResetRoutes(db, { webUrl, mailer: deps.mailer ?? null, logger }))
       .route("/auth/google", googleRoutes(db, { provider: google, secret: env.SESSION_SECRET, webUrl, secureCookie }))
       .route("/auth", authRoutes(db, { secureCookie }))
+      .route("/auth", profilePhotoRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/invitations", invitationRoutes(db, { secureCookie, webUrl }))
       .route("/", masterRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", playerRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))

@@ -223,10 +223,13 @@ export const acceptInvitationSchema = z.object({
   whatsapp: z.preprocess(emptyToUndefined, whatsappSchema.optional()),
 });
 
-/** Mengubah kontak keanggotaan di SSB aktif. Kosong atau null menghapus nomor. */
-export const updateProfileSchema = z.object({
-  whatsapp: z.preprocess(emptyToNull, whatsappSchema.nullable()),
-});
+/** Mengubah nama dan/atau kontak keanggotaan di SSB aktif. Nomor kosong atau null menghapus nomor; kunci yang tidak dikirim tidak diubah. */
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2, "minimal 2 karakter").max(120, "maksimal 120 karakter").optional(),
+    whatsapp: z.preprocess(emptyToNull, whatsappSchema.nullable()).optional(),
+  })
+  .refine((v) => v.name !== undefined || v.whatsapp !== undefined, "tidak ada yang diubah");
 
 export const forgotPasswordSchema = z.object({ email: emailSchema });
 export const resetPasswordSchema = z.object({ newPassword: passwordSchema });
@@ -300,6 +303,8 @@ export const meSchema = z.object({
   googleLinked: z.boolean(),
   /** Nomor WhatsApp pada keanggotaan di SSB aktif; null bila belum diisi atau belum memilih SSB. */
   whatsapp: z.string().nullable(),
+  /** Versi foto profil pada keanggotaan di SSB aktif (untuk ?v= pada URL foto); null bila belum ada foto. */
+  photoV: z.string().nullable(),
   /** SSB aktif pada sesi ini; kosong bila akun belum memilih SSB. */
   active: membershipSchema.nullable(),
   memberships: z.array(membershipSchema),
