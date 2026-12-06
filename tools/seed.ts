@@ -29,8 +29,10 @@ if (produksi && !process.env.SEED_PASSWORD) {
   throw new Error("Di server, SEED_PASSWORD wajib diisi (kata sandi untuk semua akun contoh).");
 }
 const PASSWORD = process.env.SEED_PASSWORD ?? "ContohSSB-2026";
-const SLUG = "garuda-muda";
-const DOMAIN = "familyunitedfa.com";
+// Bawaan untuk lokal. Untuk SSB demo yang terpisah di server (mis. akun uji reviewer Play Store), ganti lewat SEED_SLUG, SEED_DOMAIN, SEED_SSB_NAME.
+const SLUG = process.env.SEED_SLUG ?? "garuda-muda";
+const DOMAIN = process.env.SEED_DOMAIN ?? "familyunitedfa.com";
+const SSB_NAME = process.env.SEED_SSB_NAME ?? "SSB Garuda Muda";
 const reset = process.argv.includes("--reset");
 
 // ---- Pembantu ----
@@ -205,7 +207,7 @@ const fotoKey = (p: (typeof players)[number]) => {
 };
 
 await withTenant(db, ssbId, async (tx) => {
-  await tx.insert(schema.ssb).values({ id: ssbId, name: "SSB Garuda Muda", city: "Jakarta Selatan", province: "DKI Jakarta", memberSeq: players.length });
+  await tx.insert(schema.ssb).values({ id: ssbId, name: SSB_NAME, city: "Jakarta Selatan", province: "DKI Jakarta", memberSeq: players.length });
   await tx.insert(schema.ssbDirectory).values({ slug: SLUG, ssbId });
   await tx.insert(schema.appUser).values(accounts.map((a) => ({ id: a.userId, ssbId, accountId: a.accountId, name: a.nama, whatsapp: a.wa, role: a.role })));
   // Tarif SPP contoh per KU (rupiah per bulan).
