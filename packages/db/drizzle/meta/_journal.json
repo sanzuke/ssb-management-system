@@ -330,6 +330,13 @@
       "when": 1796437793146,
       "tag": "0046_magenta_white_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796566832677,
+      "tag": "0047_amusing_clea",
+      "breakpoints": true
     }
   ]
 }

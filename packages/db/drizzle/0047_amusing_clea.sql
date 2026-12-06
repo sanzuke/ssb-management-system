@@ -1,0 +1,1 @@
+ALTER TABLE "player" ADD COLUMN "birthday_greeted_year" integer;
