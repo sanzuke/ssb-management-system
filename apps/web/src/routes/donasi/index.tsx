@@ -6,6 +6,7 @@ import KampanyeForm from "~/components/KampanyeForm";
 import KepalaHalaman from "~/components/KepalaHalaman";
 import Memuat from "~/components/Memuat";
 import ProgresDana from "~/components/ProgresDana";
+import { TeksKaya } from "~/components/TeksKaya";
 import { api, ApiError, getMe, type Me } from "~/lib/api";
 import { labelKampanye, warnaLencana } from "~/lib/donasi";
 import { hariIni, tambahHari } from "~/lib/waktu";
@@ -149,7 +150,7 @@ export default function Donasi() {
                       </header>
                       <div class="panel-isi">
                         <Show when={k.description}>
-                          <p>{k.description}</p>
+                          <TeksKaya teks={k.description} />
                         </Show>
                         <ProgresDana raised={k.raised} target={k.targetAmount} supporters={k.supporters} />
                         <div class="butir-aksi">

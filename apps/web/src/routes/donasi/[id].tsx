@@ -4,6 +4,7 @@ import { createSignal, For, onMount, Show } from "solid-js";
 import KepalaHalaman from "~/components/KepalaHalaman";
 import Memuat from "~/components/Memuat";
 import ProgresDana from "~/components/ProgresDana";
+import { TeksKaya } from "~/components/TeksKaya";
 import SumbanganForm from "~/components/SumbanganForm";
 import { api, ApiError, getMe, type Me } from "~/lib/api";
 import { labelJenis, labelKampanye, labelSumbangan, warnaLencana } from "~/lib/donasi";
@@ -107,7 +108,7 @@ export default function DonasiDetail() {
                 </header>
                 <div class="panel-isi">
                   <Show when={c().description}>
-                    <p>{c().description}</p>
+                    <TeksKaya teks={c().description} />
                   </Show>
                   <ProgresDana raised={c().raised} target={c().targetAmount} supporters={c().supporters} />
                 </div>
