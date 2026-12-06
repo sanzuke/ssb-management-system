@@ -162,7 +162,7 @@ export async function coachAccounts(tx: Tx, ageGroupId: string, date: string): P
   return rows.map((r) => r.accountId);
 }
 
-const guardianLinks = (tx: Tx) =>
+export const guardianLinks = (tx: Tx) =>
   tx
     .select({ accountId: schema.appUser.accountId, playerId: schema.player.id, playerName: schema.player.fullName })
     .from(schema.playerGuardian)

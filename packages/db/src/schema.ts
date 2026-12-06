@@ -216,6 +216,8 @@ export const player = pgTable(
     fullName: text("full_name").notNull(),
     birthPlace: text("birth_place"),
     birthDate: date("birth_date").notNull(),
+    /** Tahun terakhir ucapan ulang tahun dikirim; mencegah pengiriman ganda di tahun yang sama (diklaim dengan update bersyarat). */
+    birthdayGreetedYear: integer("birthday_greeted_year"),
     position: playerPosition("position"),
     school: text("school"),
     photoKey: text("photo_key"),

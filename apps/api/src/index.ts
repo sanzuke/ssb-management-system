@@ -5,6 +5,7 @@ import { createLogger } from "./logger";
 import { createMailer } from "./mail";
 import { createMailboxAdmin } from "./mailboxes";
 import { createPusher } from "./push";
+import { sendBirthdayGreetings } from "./birthday-greetings";
 import { sendSessionReminders } from "./session-reminders";
 
 const env = loadEnv();
@@ -27,6 +28,7 @@ if (pusher) {
     running = true;
     try {
       await sendSessionReminders({ db, pusher, logger });
+      await sendBirthdayGreetings({ db, pusher, logger });
     } catch (e) {
       logger.log("error", "putaran pengingat latihan gagal", { error: e instanceof Error ? e.message : String(e) });
     } finally {
