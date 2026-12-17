@@ -12,7 +12,7 @@ export const kontenFamilyUnited: SiteContent = {
   identity: {
     name: "Yayasan Sinar Harapan Bangsa Padasuka",
     shortName: "YSHB Padasuka",
-    brandName: "Family United Football Club",
+    brandName: "Family United Football Academy",
     acronym: "FUFA",
     motto: { id: "Membina Karakter, Mencetak Juara, Membangun Keluarga", en: "Nurturing Character, Forging Champions, Building Family" },
     foundedYear: 1997,
@@ -42,8 +42,8 @@ export const kontenFamilyUnited: SiteContent = {
       en: "Born from Yayasan Sinar Harapan Bangsa Padasuka for the Golden Generation",
     },
     body: {
-      id: "Yayasan Sinar Harapan Bangsa Padasuka memandang sepak bola bukan sekadar permainan 90 menit di atas rumput hijau, melainkan wahana pembentukan karakter luhur, ketangguhan mental, dan kehangatan rasa kekeluargaan sejak didirikan tahun 1997. Di Family United Football Club, setiap anak dari berbagai latar belakang sosial di kawasan Padasuka dan Garut berhak mendapatkan pendidikan sepak bola bermutu tinggi, nutrisi yang memadai, dan bimbingan belajar gratis agar prestasi akademiknya seimbang dengan kemampuan olahraganya.",
-      en: "Yayasan Sinar Harapan Bangsa Padasuka sees football as a powerful vessel for character building, mental resilience, and lifelong kinship that removes economic barriers for aspiring youth since 1997. At Family United Football Club, every child from every social background in Padasuka and Garut deserves high-quality football education, proper nutrition, and free academic tutoring so schoolwork keeps pace with sporting talent.",
+      id: "Yayasan Sinar Harapan Bangsa Padasuka memandang sepak bola bukan sekadar permainan 90 menit di atas rumput hijau, melainkan wahana pembentukan karakter luhur, ketangguhan mental, dan kehangatan rasa kekeluargaan sejak didirikan tahun 1997. Di Family United Football Academy, setiap anak dari berbagai latar belakang sosial di kawasan Padasuka dan Garut berhak mendapatkan pendidikan sepak bola bermutu tinggi, nutrisi yang memadai, dan bimbingan belajar gratis agar prestasi akademiknya seimbang dengan kemampuan olahraganya.",
+      en: "Yayasan Sinar Harapan Bangsa Padasuka sees football as a powerful vessel for character building, mental resilience, and lifelong kinship that removes economic barriers for aspiring youth since 1997. At Family United Football Academy, every child from every social background in Padasuka and Garut deserves high-quality football education, proper nutrition, and free academic tutoring so schoolwork keeps pace with sporting talent.",
     },
   },
   programs: [
