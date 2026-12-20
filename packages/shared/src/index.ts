@@ -50,9 +50,9 @@ export const permissions = {
   },
   "document.read": {
     roles: ["admin_ssb", "orang_tua"],
-    desc: "Melihat berkas siswa: kartu keluarga, akta kelahiran, NISN, raport (orang tua: anaknya). Data pribadi keluarga, tidak untuk pelatih dan korlas",
+    desc: "Melihat berkas siswa: kartu keluarga, akta kelahiran, NISN, ijazah, raport (orang tua: anaknya). Data pribadi keluarga, tidak untuk pelatih dan korlas",
   },
-  "player.export": { roles: ["admin_ssb"], desc: "Membuat PDF data siswa untuk pendaftaran pertandingan (termasuk KK dan akta kelahiran)" },
+  "player.export": { roles: ["admin_ssb"], desc: "Membuat PDF data siswa untuk pendaftaran pertandingan (termasuk KK, akta kelahiran, NISN, dan ijazah)" },
   "document.write": { roles: ["admin_ssb", "orang_tua"], desc: "Mengunggah, mengganti, dan menghapus berkas siswa (orang tua: anaknya)" },
   "attendance.record": { roles: ["admin_ssb", "pelatih", "korlas", "manager"], desc: "Mencatat absensi latihan" },
   "attendance.read": { roles: ["admin_ssb", "pelatih", "korlas", "orang_tua", "official", "manager"], desc: "Melihat absensi (orang tua: anaknya)" },
@@ -199,6 +199,57 @@ export const createInvitationSchema = z.object({
   /** Untuk orang tua: siswa yang langsung dihubungkan. */
   playerId: z.uuid().optional(),
 });
+
+// ---- Broadcast undangan orang tua lewat WhatsApp ----
+
+/** Kata yang boleh dipakai di pesan undangan; diisi per siswa saat pesan dikirim. */
+export const INVITATION_WA_PLACEHOLDERS = [
+  { key: "wali", desc: "Nama orang tua (kontak di data siswa; kosong menjadi \"Bapak/Ibu\")" },
+  { key: "anak", desc: "Nama anak" },
+  { key: "ssb", desc: "Nama akademi" },
+  { key: "tautan", desc: "Tautan undangan (wajib ada)" },
+  { key: "berlaku", desc: "Tanggal tautan kedaluwarsa" },
+] as const;
+export const INVITATION_WA_TEMPLATE_MAX = 1000;
+/** Jumlah siswa maksimal per sekali broadcast, supaya nomor pengirim tidak dibanjiri dan permintaan tidak terlalu lama. */
+export const INVITATION_BROADCAST_MAX = 50;
+export const DEFAULT_INVITATION_WA_TEMPLATE =
+  "Halo {wali}, {ssb} mengundang Anda bergabung di aplikasi SSB App sebagai orang tua dari {anak}. Buka tautan ini untuk mendaftar (berlaku sampai {berlaku}): {tautan}";
+/** Isi templat dengan data satu siswa. Kata yang tidak dikenal dibiarkan apa adanya supaya salah ketik terlihat. */
+export function renderInvitationMessage(template: string, v: Record<(typeof INVITATION_WA_PLACEHOLDERS)[number]["key"], string>): string {
+  return template.replace(/\{(\w+)\}/g, (all, k: string) => (k in v ? v[k as keyof typeof v] : all));
+}
+export const broadcastInvitationSchema = z.object({
+  playerIds: z.array(z.uuid()).min(1, "pilih minimal satu siswa").max(INVITATION_BROADCAST_MAX, `maksimal ${INVITATION_BROADCAST_MAX} siswa sekali kirim`),
+  message: z
+    .string()
+    .trim()
+    .min(1, "isi pesan")
+    .max(INVITATION_WA_TEMPLATE_MAX, `maksimal ${INVITATION_WA_TEMPLATE_MAX} karakter`)
+    .refine((s) => s.includes("{tautan}"), "pesan harus memuat {tautan}"),
+});
+/** Siswa yang bisa dipilih untuk broadcast. `linked`: sudah punya akun orang tua; `pending`: ada undangan yang belum diterima. */
+export type InvitationBroadcastTarget = {
+  id: string;
+  name: string;
+  ageGroup: string | null;
+  guardianName: string | null;
+  hasWhatsapp: boolean;
+  linked: boolean;
+  pending: boolean;
+};
+export type InvitationBroadcastInfo = {
+  /** Token Fonnte sudah tersimpan (menu WhatsApp). Tanpa ini pesan tidak bisa dikirim. */
+  hasToken: boolean;
+  targets: InvitationBroadcastTarget[];
+};
+export type InvitationBroadcastResult = {
+  playerId: string;
+  name: string;
+  status: "terkirim" | "gagal" | "tanpa_nomor" | "sudah_terhubung";
+  /** Alasan dari Fonnte bila `gagal`. */
+  reason?: string;
+};
 
 /**
  * Nomor WhatsApp: spasi, strip, dan tanda kurung dibuang, awalan "+" dibuang (62... tetap 62...),
@@ -1390,12 +1441,13 @@ export type MviRanking = { ageGroup: { id: string; name: string }; period: { id:
 export type MviPlayerView = { role: "staff"; items: MviResult[] } | { role: "guardian"; items: MviGuardianResult[] };
 
 // ---- Berkas siswa ----
-export const playerDocumentKindSchema = z.enum(["kartu_keluarga", "akta_kelahiran", "nisn", "raport"]);
+export const playerDocumentKindSchema = z.enum(["kartu_keluarga", "akta_kelahiran", "nisn", "ijazah", "raport"]);
 export type PlayerDocumentKind = z.infer<typeof playerDocumentKindSchema>;
 export const playerDocumentKindLabel: Record<PlayerDocumentKind, string> = {
   kartu_keluarga: "Kartu Keluarga",
   akta_kelahiran: "Akta Kelahiran",
   nisn: "NISN",
+  ijazah: "Ijazah",
   raport: "Raport",
 };
 /** Batas ukuran satu berkas (PDF atau gambar) dan jumlah raport per siswa. */

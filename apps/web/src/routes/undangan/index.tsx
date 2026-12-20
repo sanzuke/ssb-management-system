@@ -1,6 +1,7 @@
 import { A, useNavigate } from "@solidjs/router";
 import { Title } from "@solidjs/meta";
 import { createMemo, createSignal, For, onMount, Show } from "solid-js";
+import BroadcastUndangan from "~/components/BroadcastUndangan";
 import Field from "~/components/Field";
 import KepalaHalaman from "~/components/KepalaHalaman";
 import SelectField from "~/components/SelectField";
@@ -236,6 +237,8 @@ export default function KelolaUndangan() {
             </Show>
           </section>
         </div>
+
+        <BroadcastUndangan onSent={load} />
 
         <p class="petunjuk">
           Mengubah peran, mengeluarkan anggota, atau membuatkan tautan reset kata sandi ada di <A href="/anggota">halaman Anggota</A>.

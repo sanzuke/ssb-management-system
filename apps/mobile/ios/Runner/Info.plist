@@ -5,7 +5,7 @@
 		<key>NSCameraUsageDescription</key>
 		<string>Kamera dipakai untuk memindai kode QR pada kartu siswa.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
-		<string>Galeri foto dipakai untuk memilih berkas siswa (kartu keluarga, akta, NISN, raport) yang akan diunggah.</string>
+		<string>Galeri foto dipakai untuk memilih berkas siswa (kartu keluarga, akta, NISN, ijazah, raport) yang akan diunggah.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>CFBundleDevelopmentRegion</key>

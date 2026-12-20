@@ -255,12 +255,14 @@ run("berkas siswa: API dan batas data per role", () => {
     kkDoc.addPage();
     const kk = await kkDoc.save();
     expect((await upload(a.id, admin, { kind: "kartu_keluarga" }, kk, "kk.pdf")).status).toBe(201);
+    expect((await upload(a.id, admin, { kind: "nisn" }, kk, "nisn.pdf")).status).toBe(201);
+    expect((await upload(a.id, admin, { kind: "ijazah" }, kk, "ijazah.pdf")).status).toBe(201);
     const res = await ekspor(admin, [b.id, a.id]);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("cache-control")).toContain("no-store");
     const out = await PDFDocument.load(new Uint8Array(await res.arrayBuffer()));
-    expect(out.getPageCount()).toBe(1 + 1 + 2); // Bima: data; Ali: data + KK 2 halaman
+    expect(out.getPageCount()).toBe(1 + 1 + 2 + 2 + 2); // Bima: data; Ali: data + KK, NISN, ijazah masing-masing 2 halaman
   }, 90_000);
 
   test("SSB lain tidak bisa membaca berkas (isolasi tenant)", async () => {
@@ -280,5 +282,6 @@ run("berkas siswa: API dan batas data per role", () => {
     expect((await call("GET", `/players/${p.id}/documents/${d.id}/file`, lain)).status).toBe(404);
     expect((await call("DELETE", `/players/${p.id}/documents/${d.id}`, lain)).status).toBe(404);
     expect((await upload(p.id, lain, { kind: "nisn" })).status).toBe(404);
+    expect((await upload(p.id, lain, { kind: "ijazah" })).status).toBe(404);
   });
 });

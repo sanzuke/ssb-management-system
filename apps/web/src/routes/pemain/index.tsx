@@ -361,7 +361,7 @@ export default function DaftarPemain() {
               <Show when={adminSsb()}>
                 <div class="aksi-pilih" role="region" aria-label="Data pertandingan">
                   <span>
-                    {dipilih().length > 0 ? `${dipilih().length} siswa dipilih (maksimal ${MATCH_EXPORT_MAX})` : "Centang siswa untuk membuat PDF data pertandingan: nama, tempat dan tanggal lahir, ibu kandung, KK, dan akta lahir."}
+                    {dipilih().length > 0 ? `${dipilih().length} siswa dipilih (maksimal ${MATCH_EXPORT_MAX})` : "Centang siswa untuk membuat PDF data pertandingan: nama, tempat dan tanggal lahir, orang tua/wali, KK, akta lahir, NISN, dan ijazah."}
                   </span>
                   <button type="button" class="tombol utama tombol-kecil" disabled={dipilih().length === 0 || mengunduh()} onClick={unduhPertandingan}>
                     {mengunduh() ? "Menyiapkan PDF…" : "Generate Album (PDF)"}

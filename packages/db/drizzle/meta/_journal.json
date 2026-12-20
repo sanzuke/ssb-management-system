@@ -337,6 +337,13 @@
       "when": 1796566832677,
       "tag": "0047_amusing_clea",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796653232000,
+      "tag": "0048_berkas_ijazah",
+      "breakpoints": true
     }
   ]
 }

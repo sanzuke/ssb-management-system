@@ -5,12 +5,12 @@ import { api, ApiError } from "~/lib/api";
 import { tanggal } from "~/lib/pemain";
 
 const TIPE = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
-const SATU: PlayerDocumentKind[] = ["kartu_keluarga", "akta_kelahiran", "nisn"];
+const SATU: PlayerDocumentKind[] = ["kartu_keluarga", "akta_kelahiran", "nisn", "ijazah"];
 
 const ukuran = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
 /**
- * Berkas siswa: kartu keluarga, akta kelahiran, NISN, dan raport (PDF atau gambar, maksimal 5 MB). Data pribadi keluarga,
+ * Berkas siswa: kartu keluarga, akta kelahiran, NISN, ijazah, dan raport (PDF atau gambar, maksimal 5 MB). Data pribadi keluarga,
  * jadi hanya tampil untuk admin SSB dan orang tua anaknya. Selain raport, unggahan baru menggantikan yang lama.
  */
 export default function BerkasSiswa(props: { playerId: string }) {

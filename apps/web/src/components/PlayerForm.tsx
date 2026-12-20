@@ -23,11 +23,12 @@ const BERKAS = [
   { kind: "kartu_keluarga", label: "Kartu Keluarga" },
   { kind: "akta_kelahiran", label: "Akta Kelahiran" },
   { kind: "nisn", label: "NISN" },
+  { kind: "ijazah", label: "Ijazah" },
 ] as const;
 
 /**
  * Formulir data siswa, dipakai untuk menambah dan mengubah. Urutan isian mengikuti lembar data siswa SSB.
- * Saat menambah siswa, berkas (foto, KK, akta, NISN, raport) boleh dipilih sekalian dan diunggah setelah siswa tersimpan.
+ * Saat menambah siswa, berkas (foto, KK, akta, NISN, ijazah, raport) boleh dipilih sekalian dan diunggah setelah siswa tersimpan.
  */
 export default function PlayerForm(p: { initial?: PlayerSummary & Partial<PlayerExtra>; ageGroups: AgeGroup[]; onSaved: (saved: PlayerSummary) => void }) {
   const i = p.initial;
@@ -51,8 +52,8 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
   const [school, setSchool] = createSignal(i?.school ?? "");
   const [status, setStatus] = createSignal(i?.status ?? "aktif");
   const [foto, setFoto] = createSignal<File | null>(null);
-  const [berkas, setBerkasState] = createSignal<Partial<Record<"kartu_keluarga" | "akta_kelahiran" | "nisn", File>>>({});
-  const setBerkas = (k: "kartu_keluarga" | "akta_kelahiran" | "nisn", f: File | null) =>
+  const [berkas, setBerkasState] = createSignal<Partial<Record<(typeof BERKAS)[number]["kind"], File>>>({});
+  const setBerkas = (k: (typeof BERKAS)[number]["kind"], f: File | null) =>
     setBerkasState((b) => {
       const n = { ...b };
       if (f) n[k] = f;
@@ -272,7 +273,7 @@ export default function PlayerForm(p: { initial?: PlayerSummary & Partial<Player
         />
         <Field
           id="motherName"
-          label="Nama ibu kandung"
+          label="Nama orang tua/wali (data pertandingan)"
           maxlength={120}
           autocomplete="off"
           hint="Dipakai untuk data pendaftaran pertandingan."

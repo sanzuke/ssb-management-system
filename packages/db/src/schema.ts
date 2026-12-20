@@ -883,7 +883,7 @@ export const playerInjury = pgTable(
 ).enableRLS();
 
 /**
- * Berkas siswa (kartu keluarga, akta kelahiran, NISN, raport). Isi berkas ada di penyimpanan berkas (`file_key`), bukan di database.
+ * Berkas siswa (kartu keluarga, akta kelahiran, NISN, ijazah, raport). Isi berkas ada di penyimpanan berkas (`file_key`), bukan di database.
  * Selain raport, satu siswa punya paling banyak satu berkas per jenis (mengunggah ulang mengganti); raport boleh banyak, diberi `label`.
  */
 export const playerDocument = pgTable(
@@ -903,7 +903,7 @@ export const playerDocument = pgTable(
   },
   (t) => [
     unique("player_document_ssb_id").on(t.ssbId, t.id),
-    check("player_document_kind", sql`${t.kind} in ('kartu_keluarga', 'akta_kelahiran', 'nisn', 'raport')`),
+    check("player_document_kind", sql`${t.kind} in ('kartu_keluarga', 'akta_kelahiran', 'nisn', 'ijazah', 'raport')`),
     check("player_document_mime", sql`${t.mime} in ('application/pdf', 'image/jpeg', 'image/png', 'image/webp')`),
     check("player_document_size", sql`${t.sizeBytes} between 1 and 5242880`),
     check("player_document_label", sql`${t.label} is null or char_length(${t.label}) <= 60`),

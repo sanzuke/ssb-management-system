@@ -43,7 +43,7 @@ const toView = (r: typeof D.$inferSelect): PlayerDocument => ({
 });
 
 /**
- * Berkas siswa: kartu keluarga, akta kelahiran, NISN, dan raport. Data pribadi keluarga, jadi hanya admin SSB dan
+ * Berkas siswa: kartu keluarga, akta kelahiran, NISN, ijazah, dan raport. Data pribadi keluarga, jadi hanya admin SSB dan
  * orang tua anaknya (izin `document.read` dan `document.write`). Siswa di luar batas peran dijawab 404.
  */
 export function documentRoutes(db: Db, opts: { uploadDir: string }) {
@@ -73,7 +73,7 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
   };
 
   return new Hono<AppEnv>()
-    // PDF data siswa untuk pendaftaran pertandingan: nama, tempat dan tanggal lahir, ibu kandung, serta KK dan akta lahir.
+    // PDF data siswa (album) untuk pendaftaran pertandingan: nama, tempat dan tanggal lahir, orang tua/wali, serta KK, akta lahir, NISN, dan ijazah.
     // Hanya admin SSB (izin player.export). Satu siswa tidak ditemukan membatalkan seluruh permintaan.
     .post("/players/match-export", requirePermission("player.export"), zv("json", matchExportSchema), async (c) => {
       const m = member(c);
@@ -84,7 +84,7 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
           .from(schema.player)
           .where(and(inArray(schema.player.id, ids), visibleTo(m)));
         if (rows.length !== ids.length) throw new HttpError(404, "not_found", "Ada siswa yang tidak ditemukan");
-        const docs = await tx.select().from(D).where(and(inArray(D.playerId, ids), inArray(D.kind, ["kartu_keluarga", "akta_kelahiran"])));
+        const docs = await tx.select().from(D).where(and(inArray(D.playerId, ids), inArray(D.kind, ["kartu_keluarga", "akta_kelahiran", "nisn", "ijazah"])));
         const [s] = await tx.select({ name: schema.ssb.name }).from(schema.ssb).limit(1);
         const load = async (playerId: string, kind: string): Promise<MatchDocument> => {
           const d = docs.find((x) => x.playerId === playerId && x.kind === kind);
@@ -100,7 +100,7 @@ export function documentRoutes(db: Db, opts: { uploadDir: string }) {
             const pe = pb ? sniffImage(pb) : null;
             return pb && pe ? `data:${photoMime(pe)};base64,${Buffer.from(pb).toString("base64")}` : null;
           };
-          players.push({ ...r, photoDataUri: await photo(r.photoKey), motherPhotoDataUri: await photo(r.motherPhotoKey), kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran") });
+          players.push({ ...r, photoDataUri: await photo(r.photoKey), motherPhotoDataUri: await photo(r.motherPhotoKey), kk: await load(id, "kartu_keluarga"), akta: await load(id, "akta_kelahiran"), nisn: await load(id, "nisn"), ijazah: await load(id, "ijazah") });
         }
         return { ssbName: s?.name ?? "", players };
       });

@@ -20,7 +20,7 @@ export default function Privasi() {
         </li>
         <li>
           <strong>Data siswa</strong> yang dimasukkan akademi atau orang tua: nama, tanggal lahir, NISN, posisi bermain, tinggi dan berat badan, foto, kelompok
-          usia, nama ibu kandung dan fotonya (untuk keperluan data pertandingan), serta berkas yang diunggah orang tua seperti kartu keluarga, akta kelahiran,
+          usia, nama orang tua/wali dan fotonya (untuk keperluan data pertandingan), serta berkas yang diunggah orang tua seperti kartu keluarga, akta kelahiran, NISN, ijazah,
           dan raport sekolah.
         </li>
         <li>

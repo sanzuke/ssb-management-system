@@ -127,18 +127,21 @@ export async function createInvitation(
 ) {
   const secret = newToken();
   const expiresAt = new Date(Date.now() + INVITATION_TTL_MS);
-  await withTenant(db, by.ssbId, (tx) =>
-    tx.insert(schema.invitation).values({
-      ssbId: by.ssbId,
-      secretHash: hashToken(secret),
-      role: input.role,
-      label: input.label,
-      playerId: input.playerId,
-      createdBy: by.userId,
-      expiresAt,
-    }),
+  const [row] = await withTenant(db, by.ssbId, (tx) =>
+    tx
+      .insert(schema.invitation)
+      .values({
+        ssbId: by.ssbId,
+        secretHash: hashToken(secret),
+        role: input.role,
+        label: input.label,
+        playerId: input.playerId,
+        createdBy: by.userId,
+        expiresAt,
+      })
+      .returning({ id: schema.invitation.id }),
   );
-  return { token: `${by.ssbId}.${secret}`, expiresAt };
+  return { id: row!.id, token: `${by.ssbId}.${secret}`, expiresAt };
 }
 
 /**

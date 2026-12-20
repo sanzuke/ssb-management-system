@@ -12,7 +12,7 @@ import '../../core/repo_extras.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 
-/// Berkas siswa untuk orang tua: kartu keluarga, akta kelahiran, NISN, dan raport
+/// Berkas siswa untuk orang tua: kartu keluarga, akta kelahiran, NISN, ijazah, dan raport
 /// (PDF atau gambar, maksimal 5 MB). Selain raport, unggahan baru menggantikan yang lama.
 class DocumentsPage extends StatefulWidget {
   const DocumentsPage({super.key, required this.playerId});
@@ -193,7 +193,7 @@ class _DocumentsPageState extends State<DocumentsPage> {
             child: Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(color: scheme.onErrorContainer))),
           ),
         const SizedBox(height: 8),
-        for (final k in [DocKind.kartuKeluarga, DocKind.aktaKelahiran, DocKind.nisn])
+        for (final k in [DocKind.kartuKeluarga, DocKind.aktaKelahiran, DocKind.nisn, DocKind.ijazah])
           _DocCard(
             title: k.label,
             doc: _of(k).firstOrNull,

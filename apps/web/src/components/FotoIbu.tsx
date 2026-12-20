@@ -5,7 +5,7 @@ const TIPE = ["image/jpeg", "image/png", "image/webp"];
 const MAKS = 2 * 1024 * 1024;
 
 /**
- * Foto ibu kandung, dipakai di PDF data pertandingan. Data pribadi keluarga: hanya admin SSB dan orang tua anaknya.
+ * Foto orang tua/wali, dipakai di PDF data pertandingan. Data pribadi keluarga: hanya admin SSB dan orang tua anaknya.
  * `versi` dan `onUbah` dipegang halaman profil supaya foto langsung tampil setelah diunggah.
  */
 export default function FotoIbu(props: { playerId: string; versi: string | null; nama: string | null; onUbah: (versi: string | null) => void }) {
@@ -49,16 +49,16 @@ export default function FotoIbu(props: { playerId: string; versi: string | null;
   };
 
   return (
-    <section class="panel-nilai foto-ibu" aria-label="Foto ibu kandung">
+    <section class="panel-nilai foto-ibu" aria-label="Foto orang tua/wali">
       <div class="panel-kepala">
         <div>
-          <h2>Foto ibu kandung</h2>
-          <p class="petunjuk">{props.nama ? `Ibu: ${props.nama}. ` : "Nama ibu kandung belum diisi. "}Tampil di PDF data pertandingan. Hanya admin dan orang tua anak ini yang melihatnya.</p>
+          <h2>Foto orang tua/wali</h2>
+          <p class="petunjuk">{props.nama ? `Orang tua/wali: ${props.nama}. ` : "Nama orang tua/wali belum diisi. "}Tampil di PDF data pertandingan. Hanya admin dan orang tua anak ini yang melihatnya.</p>
         </div>
       </div>
       <div class="foto-ibu-isi">
         <Show when={props.versi} fallback={<span class="foto-ibu-kosong">Belum ada foto</span>}>
-          <img src={`/api${dasar}?v=${props.versi}`} alt="Foto ibu kandung" width="96" height="128" />
+          <img src={`/api${dasar}?v=${props.versi}`} alt="Foto orang tua/wali" width="96" height="128" />
         </Show>
         <div class="foto-kelola">
           {/* biome-ignore lint/a11y/noLabelWithoutControl: input berkas tersembunyi ada di dalam label */}

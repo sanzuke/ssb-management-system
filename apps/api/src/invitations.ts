@@ -2,8 +2,9 @@ import { Hono } from "hono";
 import { zv } from "./validator";
 import { desc, eq, sql } from "drizzle-orm";
 import { schema, withTenant, type Db } from "@ssb/db";
-import { acceptInvitationSchema, createInvitationSchema, type InvitationRow } from "@ssb/shared";
+import { acceptInvitationSchema, broadcastInvitationSchema, createInvitationSchema, type InvitationRow } from "@ssb/shared";
 import { HttpError } from "./errors";
+import { kirimUndanganOrtu, targetBroadcast } from "./invitation-broadcast";
 import { requirePermission, type AppEnv } from "./auth/middleware";
 import { hashPassword } from "./auth/password";
 import { acceptInvitation, createInvitation, isUniqueViolation, previewInvitation, renewInvitation, setActive, startSession } from "./auth/service";
@@ -14,7 +15,7 @@ const idOr404 = (v: string) => {
   return v;
 };
 
-export function invitationRoutes(db: Db, opts: { secureCookie: boolean; webUrl: string }) {
+export function invitationRoutes(db: Db, opts: { secureCookie: boolean; webUrl: string; secret: string }) {
   return (
     new Hono<AppEnv>()
       // Admin SSB membuat tautan undangan; token hanya ditampilkan sekali.
@@ -22,6 +23,16 @@ export function invitationRoutes(db: Db, opts: { secureCookie: boolean; webUrl: 
         const m = c.get("auth")!.member!;
         const { token, expiresAt } = await createInvitation(db, m, c.req.valid("json"));
         return c.json({ token, url: `${opts.webUrl}/undangan/${token}`, expiresAt }, 201);
+      })
+
+      // Siswa yang bisa dipilih untuk broadcast undangan orang tua lewat WhatsApp, beserta status token Fonnte.
+      .get("/broadcast", requirePermission("invitation.create"), async (c) => c.json(await targetBroadcast(db, c.get("auth")!.member!, opts.secret)))
+
+      // Kirim undangan orang tua lewat WhatsApp ke banyak siswa sekaligus; hasilnya per siswa.
+      .post("/broadcast", requirePermission("invitation.create"), zv("json", broadcastInvitationSchema), async (c) => {
+        const { playerIds, message } = c.req.valid("json");
+        const hasil = await kirimUndanganOrtu(db, c.get("auth")!.member!, { secret: opts.secret, webUrl: opts.webUrl, playerIds, message });
+        return c.json(hasil);
       })
 
       // Daftar undangan SSB ini, terbaru dulu. Tautan tidak ikut: hanya hash yang disimpan, jadi tautan baru dibuat lewat "renew".

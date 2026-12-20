@@ -231,6 +231,7 @@ enum DocKind {
   kartuKeluarga('kartu_keluarga', 'Kartu Keluarga'),
   aktaKelahiran('akta_kelahiran', 'Akta Kelahiran'),
   nisn('nisn', 'NISN'),
+  ijazah('ijazah', 'Ijazah'),
   raport('raport', 'Raport');
 
   const DocKind(this.wire, this.label);
