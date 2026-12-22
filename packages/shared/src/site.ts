@@ -76,7 +76,14 @@ export const siteCoachSchema = z.object({
   bio: localizedSchema.optional(),
 });
 
-export const siteFacilitySchema = z.object({ title: localizedSchema, description: localizedSchema });
+/** Tautan embed Google Maps (https://www.google.com/maps/embed?...); kosong = tanpa peta. */
+const mapEmbedUrl = z
+  .string()
+  .trim()
+  .max(1000)
+  .regex(/^(https:\/\/www\.google\.com\/maps\/embed\?[^\s"'<>]+)?$/, "Pakai tautan embed Google Maps (https://www.google.com/maps/embed?...)");
+
+export const siteFacilitySchema = z.object({ title: localizedSchema, description: localizedSchema, mapUrl: mapEmbedUrl.optional() });
 
 export const siteMatchSchema = z.object({
   tournament: short,

@@ -324,6 +324,17 @@ export function SitusFasilitas(p: { s: Sunting }) {
                   jalur={`${j}.description`}
                   salah={salah}
                 />
+                <Field
+                  id={`fas-${i}-peta`}
+                  label="Tautan embed Google Maps"
+                  type="url"
+                  inputmode="text"
+                  value={d.facilities[i]?.mapUrl ?? ""}
+                  onInput={(v) => ubahFasilitas((b) => isi(b, "mapUrl", v))}
+                  error={salah(`${j}.mapUrl`)}
+                  hint='Di Google Maps: Bagikan, Sematkan peta, salin isi src="..." dari kode iframe (diawali https://www.google.com/maps/embed). Kosongkan bila tanpa peta.'
+                  maxlength={1000}
+                />
               </div>
             </Butir>
           );
