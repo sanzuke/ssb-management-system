@@ -1,7 +1,7 @@
 import { A, useLocation } from "@solidjs/router";
 import { createEffect, createResource, createSignal, For, Show } from "solid-js";
 import { api, roleLabel, type Me } from "~/lib/api";
-import type { ScoutRow } from "@ssb/shared";
+import { can, type Permission, type ScoutRow } from "@ssb/shared";
 import { mintaKeluar } from "./DialogKeluar";
 import Ikon from "./Ikon";
 
@@ -38,7 +38,7 @@ export default function AppBar(props: { me: Me }) {
   const staf = () => ["admin_ssb", "pelatih", "korlas"].includes(role() ?? "");
   // Official dan manager melihat jadwal, kehadiran, dan skuad; medical staff hanya siswa dan cedera.
   const ops = () => staf() || role() === "official" || role() === "manager";
-  const medis = () => role() === "medis";
+  const boleh = (p: Permission) => !!role() && can(role()!, p);
   const admin = () => role() === "admin_ssb";
   const ortu = () => role() === "orang_tua";
   const scout = () => role() === "scout";
@@ -64,7 +64,7 @@ export default function AppBar(props: { me: Me }) {
       { href: "/", label: "Beranda", ikon: "beranda", end: true },
       ...grup("Akademik", "pemain", [
         { href: "/pemain", label: ortu() ? "Anak" : "Siswa", ikon: "pemain" },
-        !medis() && { href: "/kehadiran", label: "Kehadiran", ikon: "absen" },
+        (boleh("attendance.read") || boleh("coach_attendance.recap")) && { href: "/kehadiran", label: "Kehadiran", ikon: "absen" },
         ops() && { href: "/jadwal", label: "Jadwal", ikon: "kalender" },
         staf() && { href: "/indeks", label: "Indeks nilai", ikon: "indikator" },
         ops() && { href: "/skuad", label: "Skuad", ikon: "indikator" },

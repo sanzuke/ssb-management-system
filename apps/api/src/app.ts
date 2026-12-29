@@ -25,6 +25,7 @@ import { masterRoutes } from "./master";
 import { playerRoutes } from "./players";
 import { documentRoutes } from "./documents";
 import { sessionRoutes } from "./sessions";
+import { coachRecapRoutes } from "./coach-recap";
 import { assessmentRoutes } from "./assessments";
 import { badgeRoutes } from "./badges";
 import { injuryRoutes } from "./injuries";
@@ -113,6 +114,7 @@ export function createApp(
       .route("/", playerRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", documentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", sessionRoutes(db, { notifier }))
+      .route("/", coachRecapRoutes(db))
       .route("/", absenceRequestRoutes(db, { notifier }))
       .route("/", pushRoutes(db))
       .route("/", feeRoutes(db, { secret: env.TOKEN_SECRET ?? env.SESSION_SECRET ?? "", notifier }))

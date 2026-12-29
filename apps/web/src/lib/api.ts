@@ -72,16 +72,7 @@ export function getMe(): Promise<Me | null> {
   return p;
 }
 
-export const roleLabel: Record<string, string> = {
-  admin_ssb: "Admin SSB",
-  pelatih: "Pelatih",
-  korlas: "Koordinator kelompok usia",
-  orang_tua: "Orang tua",
-  scout: "Pemandu bakat",
-  official: "Official",
-  manager: "Manager",
-  medis: "Medical staff",
-};
+export { roleLabel } from "@ssb/shared";
 
 /** Pesan untuk kode ?error= dari alur Google. */
 export const googleErrors: Record<string, string> = {

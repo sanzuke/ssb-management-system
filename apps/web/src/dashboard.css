@@ -1277,6 +1277,16 @@
   }
 }
 
+@media (min-width: 640px) {
+  .bilah-rekap {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .bilah-rekap .aksi-kepala {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+}
+
 /* ---- Halaman Jadwal ---- */
 .bilah-jadwal {
   grid-template-columns: 1fr;

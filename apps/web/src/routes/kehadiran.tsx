@@ -3,18 +3,16 @@ import { Title } from "@solidjs/meta";
 import { createMemo, createResource, createSignal, For, onMount, Show } from "solid-js";
 import Ikon from "~/components/Ikon";
 import Memuat from "~/components/Memuat";
+import RekapPelatih from "~/components/RekapPelatih";
 import { api, getMe, type Me } from "~/lib/api";
+import { AMBANG, koma, TARGET, tingkat } from "~/lib/kehadiran";
 import { inisial } from "~/lib/pemain";
 import { hariIni } from "~/lib/waktu";
-import type { AgeGroup, AttendanceSummary, AttendanceSummaryRow, Period } from "@ssb/shared";
+import { can, type AgeGroup, type AttendanceSummary, type AttendanceSummaryRow, type Period } from "@ssb/shared";
 
 const PER_HALAMAN = 15;
-/** Di bawah ambang ini (dengan cukup catatan) siswa ditandai perlu perhatian; target akademi 80%. */
-const AMBANG = 70;
-const TARGET = 80;
+/** Jumlah catatan minimal sebelum siswa di bawah AMBANG ditandai perlu perhatian. */
 const MIN_CATATAN = 5;
-const koma = (n: number) => String(n).replace(".", ",");
-const tingkat = (p: number | null) => (p === null ? "kosong" : p >= TARGET ? "baik" : p >= AMBANG ? "sedang" : "rendah");
 type Urutan = "nama" | "rendah" | "tinggi";
 
 export default function Kehadiran() {
@@ -28,14 +26,18 @@ export default function Kehadiran() {
   const [urutan, setUrutan] = createSignal<Urutan>("nama");
   const [perhatian, setPerhatian] = createSignal(false);
   const [halaman, setHalaman] = createSignal(1);
+  const [tab, setTab] = createSignal<"siswa" | "pelatih">("siswa");
 
   const parent = () => me()?.active?.role === "orang_tua";
+  const lihatSiswa = () => !!me()?.active && can(me()!.active!.role, "attendance.read");
+  const lihatPelatih = () => !!me()?.active && can(me()!.active!.role, "coach_attendance.recap");
 
   onMount(async () => {
     const m = await getMe().catch(() => null);
     if (!m) return nav("/masuk", { replace: true });
     if (!m.active) return nav("/", { replace: true });
     setMe(m);
+    if (!lihatSiswa()) setTab("pelatih");
     if (m.active.role === "orang_tua") return setPeriod(""); // orang tua tidak punya akses data master
     const [p, g] = await Promise.all([api<Period[]>("/periods").catch(() => []), api<AgeGroup[]>("/age-groups").catch(() => [])]);
     setPeriods(p);
@@ -44,7 +46,7 @@ export default function Kehadiran() {
   });
 
   const [data] = createResource(
-    () => (period() === null ? null : `${period()}|${ku()}`),
+    () => (period() === null || !lihatSiswa() ? null : `${period()}|${ku()}`),
     () => {
       const s = new URLSearchParams();
       if (period()) s.set("periodId", period()!);
@@ -109,7 +111,7 @@ export default function Kehadiran() {
               <span>{me()!.active!.ssbName}</span>
             </p>
             <h1>{parent() ? "Kehadiran anak" : "Kehadiran latihan"}</h1>
-            <Show when={data()}>
+            <Show when={tab() === "siswa" && data()}>
               {(d) => (
                 <p class="petunjuk" role="status">
                   {d().sessionsHeld} sesi latihan tercatat{d().period ? ` pada ${d().period!.name}` : ""}
@@ -120,197 +122,221 @@ export default function Kehadiran() {
           </div>
         </header>
 
-        <Show when={data.error}>
-          <div class="peringatan" role="alert">
-            Rekap tidak bisa dimuat. Muat ulang halaman.
+        <Show when={lihatSiswa() && lihatPelatih()}>
+          {/* biome-ignore lint/a11y/useSemanticElements: deretan tab rekap */}
+          <div class="tab-periode" role="group" aria-label="Jenis rekap">
+            <button type="button" aria-pressed={tab() === "siswa"} onClick={() => setTab("siswa")}>
+              Siswa
+            </button>
+            <button type="button" aria-pressed={tab() === "pelatih"} onClick={() => setTab("pelatih")}>
+              Pelatih dan staf
+            </button>
           </div>
         </Show>
+        <Show when={tab() === "pelatih" && lihatPelatih() && period() !== null}>
+          <RekapPelatih periods={periods()} groups={groups()} periodeAwal={period()!} />
+        </Show>
 
-        <Show when={data()}>
-          <section class="statistik" aria-label="Ringkasan kehadiran">
-            <div class="ubin" classList={{ perhatian: total().persen !== null && total().persen! < TARGET }}>
-              <span class="label-ubin">Rata-rata kehadiran</span>
-              <span class="angka-ubin">{total().persen === null ? "–" : `${koma(total().persen!)}%`}</span>
-              <span class="petunjuk">Target akademi ≥ {TARGET},0%</span>
+        <Show when={tab() === "siswa"}>
+          <Show when={data.error}>
+            <div class="peringatan" role="alert">
+              Rekap tidak bisa dimuat. Muat ulang halaman.
             </div>
-            <div class="ubin">
-              <span class="label-ubin">Hadir</span>
-              <span class="angka-ubin">{total().hadir}</span>
-              <span class="petunjuk">dari {total().tercatat} catatan absensi</span>
-            </div>
-            <div class="ubin">
-              <span class="label-ubin">Izin dan sakit</span>
-              <span class="angka-ubin">{total().izinSakit}</span>
-              <span class="petunjuk">{total().alpa} alpa tanpa keterangan</span>
-            </div>
-            <Show when={!parent()}>
-              <div class="ubin" classList={{ perhatian: total().perhatian > 0 }}>
-                <span class="label-ubin">Perlu perhatian</span>
-                <span class="angka-ubin">{total().perhatian}</span>
-                <span class="petunjuk">
-                  Siswa di bawah {AMBANG}% (min. {MIN_CATATAN} catatan)
-                </span>
+          </Show>
+
+          <Show when={data()}>
+            <section class="statistik" aria-label="Ringkasan kehadiran">
+              <div class="ubin" classList={{ perhatian: total().persen !== null && total().persen! < TARGET }}>
+                <span class="label-ubin">Rata-rata kehadiran</span>
+                <span class="angka-ubin">{total().persen === null ? "–" : `${koma(total().persen!)}%`}</span>
+                <span class="petunjuk">Target akademi ≥ {TARGET},0%</span>
               </div>
+              <div class="ubin">
+                <span class="label-ubin">Hadir</span>
+                <span class="angka-ubin">{total().hadir}</span>
+                <span class="petunjuk">dari {total().tercatat} catatan absensi</span>
+              </div>
+              <div class="ubin">
+                <span class="label-ubin">Izin dan sakit</span>
+                <span class="angka-ubin">{total().izinSakit}</span>
+                <span class="petunjuk">{total().alpa} alpa tanpa keterangan</span>
+              </div>
+              <Show when={!parent()}>
+                <div class="ubin" classList={{ perhatian: total().perhatian > 0 }}>
+                  <span class="label-ubin">Perlu perhatian</span>
+                  <span class="angka-ubin">{total().perhatian}</span>
+                  <span class="petunjuk">
+                    Siswa di bawah {AMBANG}% (min. {MIN_CATATAN} catatan)
+                  </span>
+                </div>
+              </Show>
+            </section>
+          </Show>
+
+          <section class="bilah-filter bilah-hadir" aria-label="Filter">
+            <Show when={!parent()}>
+              <select aria-label="Periode" value={period() ?? ""} onChange={(e) => ubah<string | null>(setPeriod)(e.currentTarget.value)}>
+                <option value="">Semua periode</option>
+                <For each={periods()}>
+                  {(p) => (
+                    <option value={p.id} selected={period() === p.id}>
+                      {p.name}
+                    </option>
+                  )}
+                </For>
+              </select>
+              <select aria-label="Kelompok umur" value={ku()} onChange={(e) => ubah(setKu)(e.currentTarget.value)}>
+                <option value="">Semua KU</option>
+                <For each={groups()}>
+                  {(g) => (
+                    <option value={g.id} selected={ku() === g.id}>
+                      {g.name}
+                    </option>
+                  )}
+                </For>
+              </select>
             </Show>
+            <div class="kolom-cari">
+              <Ikon nama="cari" ukuran={18} />
+              <input
+                type="search"
+                placeholder="Cari nama atau nomor induk"
+                aria-label="Cari siswa"
+                value={q()}
+                onInput={(e) => ubah(setQ)(e.currentTarget.value)}
+              />
+            </div>
+            <select aria-label="Urutkan" value={urutan()} onChange={(e) => ubah(setUrutan)(e.currentTarget.value as Urutan)}>
+              <option value="nama">Urut nama</option>
+              <option value="rendah">Kehadiran terendah</option>
+              <option value="tinggi">Kehadiran tertinggi</option>
+            </select>
+            <Show when={!parent()}>
+              <label class="centang-filter">
+                <input type="checkbox" checked={perhatian()} onChange={(e) => ubah(setPerhatian)(e.currentTarget.checked)} />
+                Perlu perhatian
+              </label>
+            </Show>
+            <button
+              class="tombol ikon-saja"
+              type="button"
+              onClick={reset}
+              disabled={!sedangDisaring()}
+              aria-label="Atur ulang filter"
+              title="Atur ulang filter"
+            >
+              <Ikon nama="ulang" ukuran={18} />
+            </button>
           </section>
-        </Show>
 
-        <section class="bilah-filter bilah-hadir" aria-label="Filter">
-          <Show when={!parent()}>
-            <select aria-label="Periode" value={period() ?? ""} onChange={(e) => ubah<string | null>(setPeriod)(e.currentTarget.value)}>
-              <option value="">Semua periode</option>
-              <For each={periods()}>
-                {(p) => (
-                  <option value={p.id} selected={period() === p.id}>
-                    {p.name}
-                  </option>
-                )}
-              </For>
-            </select>
-            <select aria-label="Kelompok umur" value={ku()} onChange={(e) => ubah(setKu)(e.currentTarget.value)}>
-              <option value="">Semua KU</option>
-              <For each={groups()}>
-                {(g) => (
-                  <option value={g.id} selected={ku() === g.id}>
-                    {g.name}
-                  </option>
-                )}
-              </For>
-            </select>
-          </Show>
-          <div class="kolom-cari">
-            <Ikon nama="cari" ukuran={18} />
-            <input
-              type="search"
-              placeholder="Cari nama atau nomor induk"
-              aria-label="Cari siswa"
-              value={q()}
-              onInput={(e) => ubah(setQ)(e.currentTarget.value)}
-            />
-          </div>
-          <select aria-label="Urutkan" value={urutan()} onChange={(e) => ubah(setUrutan)(e.currentTarget.value as Urutan)}>
-            <option value="nama">Urut nama</option>
-            <option value="rendah">Kehadiran terendah</option>
-            <option value="tinggi">Kehadiran tertinggi</option>
-          </select>
-          <Show when={!parent()}>
-            <label class="centang-filter">
-              <input type="checkbox" checked={perhatian()} onChange={(e) => ubah(setPerhatian)(e.currentTarget.checked)} />
-              Perlu perhatian
-            </label>
-          </Show>
-          <button class="tombol ikon-saja" type="button" onClick={reset} disabled={!sedangDisaring()} aria-label="Atur ulang filter" title="Atur ulang filter">
-            <Ikon nama="ulang" ukuran={18} />
-          </button>
-        </section>
-
-        <Show when={data()}>
-          <Show
-            when={disaring().length > 0}
-            fallback={
-              <p class="kosong">
-                {semua().length === 0
-                  ? parent()
-                    ? "Belum ada data kehadiran untuk anak Anda."
-                    : "Tidak ada siswa pada pilihan ini."
-                  : "Tidak ada siswa yang cocok dengan filter ini."}
+          <Show when={data()}>
+            <Show
+              when={disaring().length > 0}
+              fallback={
+                <p class="kosong">
+                  {semua().length === 0
+                    ? parent()
+                      ? "Belum ada data kehadiran untuk anak Anda."
+                      : "Tidak ada siswa pada pilihan ini."
+                    : "Tidak ada siswa yang cocok dengan filter ini."}
+                </p>
+              }
+            >
+              <p class="petunjuk" aria-live="polite">
+                Menampilkan {disaring().length} siswa
+                <Show when={disaring().length !== semua().length}> dari {semua().length}</Show>
               </p>
-            }
-          >
-            <p class="petunjuk" aria-live="polite">
-              Menampilkan {disaring().length} siswa
-              <Show when={disaring().length !== semua().length}> dari {semua().length}</Show>
-            </p>
-            <div class="tabel-bungkus">
-              <table class="tabel-pemain tabel-hadir">
-                <thead>
-                  <tr>
-                    <th>Siswa</th>
-                    <th>Rincian sesi</th>
-                    <th class="lebar-batang">Kehadiran</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <For each={tampil()}>
-                    {(p) => (
-                      <tr>
-                        <td class="sel-profil">
-                          <A class="profil-baris" href={`/pemain/${p.playerId}`}>
-                            <span class="ortu-foto kecil" aria-hidden="true">
-                              {inisial(p.fullName)}
-                            </span>
-                            <span class="ortu-teks">
-                              <strong>{p.fullName}</strong>
-                              <span class="petunjuk">
-                                {p.memberNo ? `${p.memberNo} • ` : ""}
-                                {p.ageGroup.name}
+              <div class="tabel-bungkus">
+                <table class="tabel-pemain tabel-hadir">
+                  <thead>
+                    <tr>
+                      <th>Siswa</th>
+                      <th>Rincian sesi</th>
+                      <th class="lebar-batang">Kehadiran</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <For each={tampil()}>
+                      {(p) => (
+                        <tr>
+                          <td class="sel-profil">
+                            <A class="profil-baris" href={`/pemain/${p.playerId}`}>
+                              <span class="ortu-foto kecil" aria-hidden="true">
+                                {inisial(p.fullName)}
                               </span>
-                            </span>
-                          </A>
-                        </td>
-                        <td data-label="Rincian">
-                          <Show when={p.recorded} fallback={<span class="petunjuk">Belum ada catatan</span>}>
-                            <span
-                              class="hisa"
-                              role="img"
-                              aria-label={`${p.hadir} hadir, ${p.izin} izin, ${p.sakit} sakit, ${p.alpa} alpa dari ${p.recorded} sesi`}
-                            >
-                              <span data-v="hadir" title="Hadir">
-                                H {p.hadir}
+                              <span class="ortu-teks">
+                                <strong>{p.fullName}</strong>
+                                <span class="petunjuk">
+                                  {p.memberNo ? `${p.memberNo} • ` : ""}
+                                  {p.ageGroup.name}
+                                </span>
                               </span>
-                              <span data-v="izin" title="Izin">
-                                I {p.izin}
-                              </span>
-                              <span data-v="sakit" title="Sakit">
-                                S {p.sakit}
-                              </span>
-                              <span data-v="alpa" title="Alpa">
-                                A {p.alpa}
-                              </span>
-                              <span class="petunjuk">dari {p.recorded} sesi</span>
-                            </span>
-                          </Show>
-                        </td>
-                        <td class="lebar-batang" data-label="Kehadiran">
-                          <div class="persen-batang" data-t={tingkat(p.percent)}>
-                            <span class="persen-angka" role="img" aria-label={p.percent === null ? "Belum ada catatan" : `${p.percent} persen hadir`}>
-                              {p.percent === null ? "–" : `${koma(p.percent)}%`}
-                            </span>
-                            <Show when={p.percent !== null}>
-                              <span class="batang" aria-hidden="true">
-                                <span style={{ width: `${p.percent}%` }} />
+                            </A>
+                          </td>
+                          <td data-label="Rincian">
+                            <Show when={p.recorded} fallback={<span class="petunjuk">Belum ada catatan</span>}>
+                              <span
+                                class="hisa"
+                                role="img"
+                                aria-label={`${p.hadir} hadir, ${p.izin} izin, ${p.sakit} sakit, ${p.alpa} alpa dari ${p.recorded} sesi`}
+                              >
+                                <span data-v="hadir" title="Hadir">
+                                  H {p.hadir}
+                                </span>
+                                <span data-v="izin" title="Izin">
+                                  I {p.izin}
+                                </span>
+                                <span data-v="sakit" title="Sakit">
+                                  S {p.sakit}
+                                </span>
+                                <span data-v="alpa" title="Alpa">
+                                  A {p.alpa}
+                                </span>
+                                <span class="petunjuk">dari {p.recorded} sesi</span>
                               </span>
                             </Show>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </For>
-                </tbody>
-              </table>
-            </div>
-            <Show when={jumlahHalaman() > 1}>
-              <nav class="paging" aria-label="Halaman">
-                <span class="petunjuk">
-                  Menampilkan {(halamanKini() - 1) * PER_HALAMAN + 1} sampai {Math.min(halamanKini() * PER_HALAMAN, disaring().length)} dari {disaring().length}{" "}
-                  siswa
-                </span>
-                <div class="paging-tombol">
-                  <button type="button" class="tombol" disabled={halamanKini() === 1} onClick={() => setHalaman(halamanKini() - 1)}>
-                    Sebelumnya
-                  </button>
-                  <For each={Array.from({ length: jumlahHalaman() }, (_, i) => i + 1)}>
-                    {(n) => (
-                      <button type="button" class="tombol nomor" aria-current={n === halamanKini() ? "page" : undefined} onClick={() => setHalaman(n)}>
-                        {n}
-                      </button>
-                    )}
-                  </For>
-                  <button type="button" class="tombol" disabled={halamanKini() === jumlahHalaman()} onClick={() => setHalaman(halamanKini() + 1)}>
-                    Berikutnya
-                  </button>
-                </div>
-              </nav>
+                          </td>
+                          <td class="lebar-batang" data-label="Kehadiran">
+                            <div class="persen-batang" data-t={tingkat(p.percent)}>
+                              <span class="persen-angka" role="img" aria-label={p.percent === null ? "Belum ada catatan" : `${p.percent} persen hadir`}>
+                                {p.percent === null ? "–" : `${koma(p.percent)}%`}
+                              </span>
+                              <Show when={p.percent !== null}>
+                                <span class="batang" aria-hidden="true">
+                                  <span style={{ width: `${p.percent}%` }} />
+                                </span>
+                              </Show>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </For>
+                  </tbody>
+                </table>
+              </div>
+              <Show when={jumlahHalaman() > 1}>
+                <nav class="paging" aria-label="Halaman">
+                  <span class="petunjuk">
+                    Menampilkan {(halamanKini() - 1) * PER_HALAMAN + 1} sampai {Math.min(halamanKini() * PER_HALAMAN, disaring().length)} dari{" "}
+                    {disaring().length} siswa
+                  </span>
+                  <div class="paging-tombol">
+                    <button type="button" class="tombol" disabled={halamanKini() === 1} onClick={() => setHalaman(halamanKini() - 1)}>
+                      Sebelumnya
+                    </button>
+                    <For each={Array.from({ length: jumlahHalaman() }, (_, i) => i + 1)}>
+                      {(n) => (
+                        <button type="button" class="tombol nomor" aria-current={n === halamanKini() ? "page" : undefined} onClick={() => setHalaman(n)}>
+                          {n}
+                        </button>
+                      )}
+                    </For>
+                    <button type="button" class="tombol" disabled={halamanKini() === jumlahHalaman()} onClick={() => setHalaman(halamanKini() + 1)}>
+                      Berikutnya
+                    </button>
+                  </div>
+                </nav>
+              </Show>
             </Show>
           </Show>
         </Show>

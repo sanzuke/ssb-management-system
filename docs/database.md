@@ -73,6 +73,10 @@ Rentang usia KU tidak boleh tumpang tindih dalam satu SSB: dicek di API dalam tr
 
 `GET /attendance/summary?periodId=&ageGroupId=` (izin `attendance.read`). Per pemain: jumlah hadir, izin, sakit, alpa, `recorded` (jumlah keempatnya) dan `percent` = hadir / recorded x 100 satu desimal (`null` bila belum ada catatan). Sesi tanpa satu pun catatan tidak dihitung; pemain tanpa catatan pada sesi tertentu tidak dihitung hadir maupun alpa untuk sesi itu. `sessionsHeld` = sesi pada rentang yang sudah punya catatan. Pemain tidak aktif hanya tampil bila punya catatan pada rentang itu. Pembatasan akses sama dengan daftar pemain (pelatih/korlas: KU ditugaskan, orang tua: anaknya).
 
+### Rekap kehadiran pelatih
+
+`GET /coach-attendance/summary?periodId=&ageGroupId=` (izin `coach_attendance.recap`, saat ini hanya admin SSB). Per anggota staf: hadir, izin, sakit, alpa, `recorded`, `percent` (hadir / recorded), dan `unrecorded` = sesi yang sudah lewat saat staf itu ditugaskan tetapi absensinya belum dicatat (tidak masuk persentase). Pemegang izin melihat seluruh staf SSB, tanpa batas KU penugasan. Staf yang penugasannya sudah dihapus tetap tampil bila punya catatan. `GET /coach-attendance/summary/export?format=xlsx|pdf` dengan saringan yang sama mengunduh berkasnya; PDF butuh Chromium (`CHROMIUM_PATH`), Excel tidak. Untuk membuka rekap bagi peran lain, tambahkan perannya ke `coach_attendance.recap` di `packages/shared/src/index.ts` lalu jalankan `bun run docs:izin`; menu dan tab web mengikuti izin ini.
+
 ### Portal orang tua
 
 `GET /guardian/sessions?from=&to=` (izin `guardian.sessions`, default 30 hari ke belakang dan ke depan, maksimal 300 baris). Satu baris per anak per sesi di KU anak itu: tanggal, jam, KU, lokasi, dan status kehadiran anak (`null` bila belum dicatat). Orang tua tidak pernah menerima daftar pemain lain; `/sessions` dan roster absensi tetap tertutup untuk mereka (404/403). Admin juga memegang izin ini (aturan: admin memegang semua izin) tetapi daftarnya kosong karena admin tidak punya anak.

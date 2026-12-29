@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { eq, like } from "drizzle-orm";
 import { createDb, schema, withTenant } from "@ssb/db";
-import { apiErrorSchema, type AttendanceStatus, type CoachAttendanceRoster } from "@ssb/shared";
+import { apiErrorSchema, type AttendanceStatus, type CoachAttendanceRecap, type CoachAttendanceRoster } from "@ssb/shared";
 import { createApp } from "./app";
 
 const url = process.env.DATABASE_URL;
@@ -77,7 +77,7 @@ run("absensi pelatih dan staf sesi", () => {
     const s10 = await mk(ku10, iso(-1));
     const s12 = await mk(ku12, iso(-1));
     const future = await mk(ku10, iso(10));
-    return { ssbId, admin, adminId, ku10, ku12, pelatih1, pelatih2, official, manager, medis, pelatihLain, s10, s12, future };
+    return { ssbId, admin, adminId, period, mk, ku10, ku12, pelatih1, pelatih2, official, manager, medis, pelatihLain, s10, s12, future };
   }
 
   afterAll(async () => {
@@ -213,6 +213,64 @@ run("absensi pelatih dan staf sesi", () => {
     ];
     for (const body of cases) expect((await call("PUT", path, w.admin, body)).status).toBe(400);
     expect((await json<CoachAttendanceRoster>(await call("GET", path, w.admin))).rows.every((r) => r.status === null)).toBe(true);
+  }, 30_000);
+
+  test("rekap: hitungan per staf, sesi belum diisi, saringan, dan batas tenant", async () => {
+    const w = await world("rekap");
+    const lama = await w.mk(w.ku10, iso(-8));
+    await w.mk(w.ku10, iso(-70)); // di luar periode penugasan
+    const isi = async (sesi: string, userId: string, status: AttendanceStatus) =>
+      expect((await call("PUT", `/sessions/${sesi}/coach-attendance`, w.admin, { entries: [{ userId, status }] })).status).toBe(200);
+    await isi(w.s10, w.pelatih1.userId, "hadir");
+    await isi(lama, w.pelatih1.userId, "izin");
+    await isi(lama, w.pelatih2.userId, "alpa");
+    const rekap = async (q = "", cookie = w.admin) => json<CoachAttendanceRecap>(await call("GET", `/coach-attendance/summary${q}`, cookie));
+    const baris = (r: CoachAttendanceRecap, userId: string) => r.rows.find((x) => x.userId === userId);
+
+    const semua = await rekap();
+    expect(semua.sessionsHeld).toBe(2);
+    expect(semua.rows).toHaveLength(6);
+    expect(baris(semua, w.pelatih1.userId)).toMatchObject({
+      ageGroups: [{ id: w.ku10, name: "KU-10" }],
+      hadir: 1,
+      izin: 1,
+      sakit: 0,
+      alpa: 0,
+      recorded: 2,
+      unrecorded: 0,
+      percent: 50,
+    });
+    // Sesi mendatang dan sesi di luar periode penugasan tidak dihitung sebagai belum diisi.
+    expect(baris(semua, w.pelatih2.userId)).toMatchObject({ alpa: 1, recorded: 1, unrecorded: 1, percent: 0 });
+    expect(baris(semua, w.official.userId)).toMatchObject({ recorded: 0, unrecorded: 2, percent: null });
+
+    const ku12 = await rekap(`?ageGroupId=${w.ku12}&periodId=${w.period}`);
+    expect(ku12).toMatchObject({ period: { name: "Musim" }, ageGroup: { name: "KU-12" }, sessionsHeld: 0 });
+    expect(ku12.rows.map((r) => r.userId)).toEqual([w.pelatihLain.userId]);
+
+    // Penugasan dihapus: catatan yang sudah ada tetap masuk rekap.
+    expect((await call("DELETE", `/assignments/${w.pelatih2.userId}/${w.ku10}/${w.period}`, w.admin)).status).toBe(204);
+    expect(baris(await rekap(), w.pelatih2.userId)).toMatchObject({ ageGroups: [], alpa: 1, recorded: 1, unrecorded: 0 });
+
+    const lain = await world("rekapB");
+    expect((await rekap("", lain.admin)).rows.some((r) => r.userId === w.pelatih1.userId)).toBe(false);
+    expect((await call("GET", `/coach-attendance/summary?periodId=${w.period}`, lain.admin)).status).toBe(404);
+    expect((await call("GET", "/coach-attendance/summary?periodId=ngawur", w.admin)).status).toBe(400);
+    for (const s of [w.pelatih1, w.official, w.manager, w.medis]) {
+      expect((await call("GET", "/coach-attendance/summary", s.cookie)).status).toBe(403);
+      expect((await call("GET", "/coach-attendance/summary/export?format=pdf", s.cookie)).status).toBe(403);
+    }
+  }, 30_000);
+
+  test("ekspor rekap: Excel berupa berkas zip xlsx, format lain ditolak", async () => {
+    const w = await world("ekspor");
+    const res = await call("GET", `/coach-attendance/summary/export?format=xlsx&ageGroupId=${w.ku10}`, w.admin);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("spreadsheetml.sheet");
+    expect(res.headers.get("content-disposition")).toMatch(/rekap-kehadiran-pelatih-\d{4}-\d{2}-\d{2}\.xlsx/);
+    expect(Buffer.from(await res.arrayBuffer()).subarray(0, 2).toString()).toBe("PK");
+    expect((await call("GET", "/coach-attendance/summary/export?format=csv", w.admin)).status).toBe(400);
+    expect((await call("GET", "/coach-attendance/summary/export", w.admin)).status).toBe(400);
   }, 30_000);
 
   test("izin baca dan tulis: official, manager, dan medis hanya membaca", async () => {

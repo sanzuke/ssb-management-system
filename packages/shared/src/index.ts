@@ -61,6 +61,7 @@ export const permissions = {
     desc: "Melihat absensi pelatih dan staf yang ditugaskan ke KU sesi",
   },
   "coach_attendance.record": { roles: ["admin_ssb", "pelatih"], desc: "Mencatat dan mengoreksi absensi pelatih (pelatih: hanya dirinya sendiri)" },
+  "coach_attendance.recap": { roles: ["admin_ssb"], desc: "Melihat dan mengunduh (Excel, PDF) rekap kehadiran seluruh pelatih dan staf SSB, tanpa batas KU penugasan" },
   "assessment.write": { roles: ["admin_ssb", "pelatih"], desc: "Mengisi penilaian siswa dan rencana pengembangannya" },
   "assessment.read": {
     roles: ["admin_ssb", "pelatih", "korlas", "orang_tua"],
@@ -129,6 +130,17 @@ export const permissions = {
 } as const satisfies Record<string, { roles: readonly UserRole[]; desc: string }>;
 export type Permission = keyof typeof permissions;
 export const can = (role: UserRole, p: Permission) => (permissions[p].roles as readonly UserRole[]).includes(role);
+
+export const roleLabel: Record<string, string> = {
+  admin_ssb: "Admin SSB",
+  pelatih: "Pelatih",
+  korlas: "Koordinator kelompok usia",
+  orang_tua: "Orang tua",
+  scout: "Pemandu bakat",
+  official: "Official",
+  manager: "Manager",
+  medis: "Medical staff",
+};
 
 const roleOrder: UserRole[] = ["admin_ssb", "pelatih", "korlas", "orang_tua", "scout", "official", "manager", "medis"];
 /** Tabel markdown untuk docs/izin.md. */
@@ -648,6 +660,32 @@ export type CoachAttendanceRow = {
 export type CoachAttendanceRoster = {
   session: { id: string; sessionDate: string; startTime: string | null; ageGroup: { id: string; name: string } };
   rows: CoachAttendanceRow[];
+};
+
+/** Rekap satu anggota staf pada rentang terpilih. */
+export type CoachAttendanceRecapRow = {
+  userId: string;
+  name: string;
+  role: UserRole;
+  staffNo: string | null;
+  /** KU penugasan pada rentang ini; kosong bila penugasannya sudah dihapus. */
+  ageGroups: { id: string; name: string }[];
+  hadir: number;
+  izin: number;
+  sakit: number;
+  alpa: number;
+  recorded: number;
+  /** Sesi yang sudah lewat saat staf bertugas tetapi absensinya belum dicatat; tidak masuk persentase. */
+  unrecorded: number;
+  /** hadir / recorded * 100, satu desimal; null bila belum ada catatan. */
+  percent: number | null;
+};
+export type CoachAttendanceRecap = {
+  period: { id: string; name: string } | null;
+  ageGroup: { id: string; name: string } | null;
+  /** Jumlah sesi pada rentang ini yang sudah punya catatan absensi pelatih. */
+  sessionsHeld: number;
+  rows: CoachAttendanceRecapRow[];
 };
 
 export type AttendanceSummaryRow = {
