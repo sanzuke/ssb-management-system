@@ -9,7 +9,8 @@ const SEND_FROM_HOUR = 7;
 
 const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 
-/** "Cakra", "Cakra dan Raka", "Cakra, Raka, dan Dimas". */
+const urutNama = (a: string, b: string) => a.localeCompare(b, "id");
+/** "Cakra", "Cakra dan Raka", "Cakra, Dimas, dan Raka". */
 const daftarNama = (n: string[]) => (n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")}${n.length > 2 ? "," : ""} dan ${n[n.length - 1]}`);
 
 /**
@@ -46,8 +47,10 @@ export async function sendBirthdayGreetings(opts: { db: Db; pusher: Pusher; logg
           )
           .returning({ id: p.id, name: p.fullName, birthDate: p.birthDate, ageGroupId: p.ageGroupId });
         if (claimed.length === 0) return null;
+        claimed.sort((a, b) => urutNama(a.name, b.name)); // RETURNING tidak menjamin urutan
         const ids = claimed.map((c) => c.id);
         const guardians = await guardianLinks(tx).where(inArray(schema.playerGuardian.playerId, ids));
+        guardians.sort((a, b) => urutNama(a.playerName, b.playerName));
         const coaches = new Map<string, string[]>();
         for (const c of claimed) {
           if (!c.ageGroupId) continue;
