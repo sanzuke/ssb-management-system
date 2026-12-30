@@ -151,6 +151,39 @@ run("merchandise publik: tidak membocorkan data internal", () => {
     expect(orders).toHaveLength(1);
   });
 
+  test("produk yang pernah dipesan bisa dihapus dan riwayat pesanannya tetap utuh", async () => {
+    const reg = await call("POST", "/auth/register-ssb", undefined, {
+      ssbName: `D ${uid}`,
+      slug: `d-${uid}`,
+      adminName: "Admin",
+      email: `admin-d-${uid}@uji.test`,
+      password: "kata-sandi-panjang-1",
+    });
+    expect(reg.status).toBe(201);
+    const { ssbId } = (await reg.json()) as { ssbId: string };
+    ssbIds.push(ssbId);
+    const cookie = reg.headers.getSetCookie().find((c) => c.startsWith("ssb_session="))!.split(";")[0]!;
+    const buat = await call("POST", "/merchandise", cookie, { name: "Tas Lama", price: 75000, hpp: 40000, stock: 3, active: true });
+    expect(buat.status).toBe(201);
+    const produk = (await buat.json()) as { id: string };
+    const pesan = await call("POST", `/public/merchandise/orders?ssb=d-${uid}`, undefined, {
+      items: [{ productId: produk.id, quantity: 2 }],
+      buyerName: "Pembeli",
+      buyerWhatsapp: "08123456789",
+      shippingAddress: "Alamat pembeli 321",
+    });
+    expect(pesan.status).toBe(201);
+
+    expect((await call("DELETE", `/merchandise/${produk.id}`, cookie)).status).toBe(200);
+    expect(await (await call("GET", "/merchandise", cookie)).json()).toEqual([]);
+
+    const orders = (await (await call("GET", "/merchandise/orders", cookie)).json()) as { total: number; items: Record<string, unknown>[] }[];
+    expect(orders).toHaveLength(1);
+    expect(orders[0]!.total).toBe(150000);
+    expect(orders[0]!.items).toHaveLength(1);
+    expect(orders[0]!.items[0]).toMatchObject({ productId: null, productName: "Tas Lama", unitPrice: 75000, quantity: 2 });
+  });
+
   test("batas laju: pesanan publik kelebihan kuota dijawab 429", async () => {
     const reg = await call("POST", "/auth/register-ssb", undefined, {
       ssbName: `R ${uid}`,

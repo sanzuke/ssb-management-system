@@ -31,6 +31,8 @@ bun run db:migrate
 bun run test            # test RLS jalan bila DATABASE_URL diatur, selain itu dilewati
 ```
 
+Migrasi 0027 dan 0028 pernah dilengkapi belakangan (constraint `site_post_ssb_id` dan tabel merchandise yang dulu dibuat manual). Database yang sudah melewatinya tidak menjalankannya lagi; migrasi 0049 melengkapi policy dan foreign key merchandise di semua database. `merchandise_order_item.product_id` boleh kosong dan memakai `ON DELETE SET NULL (product_id)` (manual, migrasi 0050): menghapus produk tidak menghapus riwayat pesanannya. Migrasi 0050 juga mengosongkan `product_id` yang produknya sudah tidak ada; FORCE RLS dilepas sebentar karena pemilik tabel pun tidak melihat barisnya, sehingga foreign key bisa lolos tanpa benar-benar diperiksa.
+
 Mengubah skema: edit `packages/db/src/schema.ts`, lalu `bun run db:generate` dan tinjau SQL di `packages/db/drizzle`.
 
 ## Tabel saat ini
@@ -43,8 +45,7 @@ Assessment, development plan, dan rapor PDF ada di bagian berikut.
 
 - Penghapusan akun: keanggotaan ikut terhapus, tetapi kaitan seperti pembuat undangan dan pencatat absensi masih memakai foreign key tanpa aksi hapus; perlu ditangani sebelum fitur hapus akun dibuat.
 - Jalur admin platform untuk membuat dan mengelola SSB tanpa konteks tenant.
-- Migrasi tabel merchandise: tidak ada migrasi SQL yang membuat `merchandise_product`, `merchandise_order`, dan `merchandise_order_item`; `0028_eager_corsair.sql` hanya menambah kolom `hpp` ke tabel yang diasumsikan sudah ada (tabelnya dibuat dengan skrip manual di luar `packages/db/drizzle`). Database baru, atau server yang belum menjalankan skrip itu, gagal di migrasi 0028. Perlu migrasi pembuat tabel yang aman dijalankan ulang (`CREATE TABLE IF NOT EXISTS`) sebelum migrasi ini dipakai di server.
-- Rantai snapshot drizzle: berkas `meta/0028_snapshot.json` dan `0029_snapshot.json` di git saling bertukar urutan (snapshot 0029 lama punya `id` yang menjadi induk snapshot 0028). `prevId` keduanya sudah diluruskan menjadi 0027, 0028, 0029 supaya `db:generate` berjalan; snapshot 0028 berisi tabel merchandise yang tidak dibuat migrasi mana pun.
+- Rantai snapshot drizzle: berkas `meta/0028_snapshot.json` dan `0029_snapshot.json` di git saling bertukar urutan (snapshot 0029 lama punya `id` yang menjadi induk snapshot 0028). `prevId` keduanya sudah diluruskan menjadi 0027, 0028, 0029 supaya `db:generate` berjalan.
 
 ## Data master
 

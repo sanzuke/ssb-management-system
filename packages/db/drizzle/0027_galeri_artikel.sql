@@ -1,3 +1,10 @@
+-- Dirujuk foreign key galeri di bawah. Dilewati bila constraint sudah dibuat manual.
+DO $$ BEGIN
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.site_post'::regclass AND conname = 'site_post_ssb_id') THEN
+		ALTER TABLE "site_post" ADD CONSTRAINT "site_post_ssb_id" UNIQUE("ssb_id","id");
+	END IF;
+END $$;
+--> statement-breakpoint
 CREATE TABLE "site_article_gallery" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"ssb_id" uuid NOT NULL,

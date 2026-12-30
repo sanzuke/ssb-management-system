@@ -1166,7 +1166,8 @@ export const merchandiseOrderItem = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     ssbId: ssbId().references(() => ssb.id, { onDelete: "cascade" }),
     orderId: uuid("order_id").notNull(),
-    productId: uuid("product_id").notNull(),
+    /** Kosong bila produknya sudah dihapus; FK memakai ON DELETE SET NULL (product_id) yang ditulis manual di migrasi. */
+    productId: uuid("product_id"),
     /** Nama produk saat dipesan (disalin untuk riwayat jika produk kemudian diubah). */
     productName: text("product_name").notNull(),
     /** Harga per satuan saat dipesan (disalin untuk riwayat). */
