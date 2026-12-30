@@ -8,6 +8,8 @@ import FotoPemain from "~/components/FotoPemain";
 import Memuat from "~/components/Memuat";
 import { posisiLabel, statusLabel, type PlayerDetail } from "~/lib/pemain";
 
+type ProfilSsb = { name: string; address: string | null; logoV: string | null; verifyUrl: string | null };
+
 export default function KartuPemain() {
   const nav = useNavigate();
   const p = useParams<{ id: string }>();
@@ -15,7 +17,9 @@ export default function KartuPemain() {
   const [pl, setPl] = createSignal<PlayerDetail | null>(null);
   const [missing, setMissing] = createSignal(false);
   const [error, setError] = createSignal("");
-  const [profil, setProfil] = createSignal<{ name: string; address: string | null; logoV: string | null } | null>(null);
+  const [profil, setProfil] = createSignal<ProfilSsb | null>(null);
+  // QR baru digambar setelah profil selesai dimuat (atau gagal), supaya kartu tidak tercetak dengan alamat sementara.
+  const [qrSiap, setQrSiap] = createSignal(false);
 
   onMount(async () => {
     const m = await getMe().catch(() => null);
@@ -23,7 +27,9 @@ export default function KartuPemain() {
     if (!m.active) return nav("/", { replace: true });
     setMe(m);
     // Logo dan alamat hanya hiasan kartu; bila gagal dimuat kartu tetap tampil dengan nama SSB.
-    api<{ name: string; address: string | null; logoV: string | null }>("/ssb/profile").then(setProfil, () => {});
+    api<ProfilSsb>("/ssb/profile")
+      .then(setProfil, () => {})
+      .finally(() => setQrSiap(true));
     try {
       setPl(await api<PlayerDetail>(`/players/${encodeURIComponent(p.id)}`));
     } catch (e) {
@@ -32,9 +38,9 @@ export default function KartuPemain() {
     }
   });
 
-  // Isi QR = alamat profil pemain di aplikasi. Siapa pun bisa memindainya dengan kamera HP,
-  // tetapi profil hanya terbuka bagi yang sudah masuk dan berhak (admin, pelatih KU-nya, orang tua anak itu).
-  const url = () => `${location.origin}/pemain/${p.id}`;
+  // Isi QR = halaman verifikasi di landing, terbuka untuk siapa pun dengan nama tersamar. Bila situs SSB belum terbit,
+  // dipakai alamat profil di aplikasi (perlu login). Pemindai absensi di aplikasi pelatih membaca keduanya.
+  const url = () => (profil()?.verifyUrl ? `${profil()!.verifyUrl}/${p.id}` : `${location.origin}/pemain/${p.id}`);
 
   return (
     <Show when={me()} fallback={<Memuat halaman />}>
@@ -98,14 +104,16 @@ export default function KartuPemain() {
                     </dl>
                   </div>
                   <div class="idc-qr">
-                    <QrCode value={url()} label={`Kode QR ${d().fullName}, nomor anggota ${d().memberNo ?? "belum ada"}`} />
+                    <Show when={qrSiap()}>
+                      <QrCode value={url()} label={`Kode QR ${d().fullName}, nomor anggota ${d().memberNo ?? "belum ada"}`} />
+                    </Show>
                     <span>Scan untuk verifikasi</span>
                   </div>
                 </div>
                 <footer class="idc-kaki">{location.host}</footer>
               </article>
               </div>
-              <p class="petunjuk idc-ket">Tunjukkan kartu ke pelatih saat tiba di lapangan. Kode QR membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya. Lewat halaman verifikasi di situs akademi, siapa pun yang memindainya hanya melihat foto, umur, kelompok usia, dan nama yang disamarkan.</p>
+              <p class="petunjuk idc-ket">Tunjukkan kartu ke pelatih saat tiba di lapangan. {profil()?.verifyUrl ? "Kode QR membuka halaman verifikasi di situs akademi. Siapa pun yang memindainya hanya melihat foto, umur, kelompok usia, dan nama yang disamarkan." : "Kode QR membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya."}</p>
               <div class="kartu-aksi">
                 <button class="tombol utama" type="button" onClick={() => window.print()}>
                   Cetak kartu

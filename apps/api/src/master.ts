@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { and, asc, eq, ne, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { schema, withTenant, type Db, type Tx } from "@ssb/db";
 import { ageGroupInputSchema, locationInputSchema, periodInputSchema } from "@ssb/shared";
 import { HttpError } from "./errors";
@@ -40,7 +40,7 @@ async function assertNoOverlap(tx: Tx, ssbId: string, minAge: number, maxAge: nu
   if (hit) throw new HttpError(409, "age_overlap", `Rentang usia tumpang tindih dengan ${hit.name} (${hit.minAge}-${hit.maxAge} tahun)`);
 }
 
-export function masterRoutes(db: Db, opts: { uploadDir: string }) {
+export function masterRoutes(db: Db, opts: { uploadDir: string; landingUrl: string }) {
   const logos = photoStore(opts.uploadDir);
   const read = requirePermission("master.read");
   const write = requirePermission("master.write");
@@ -52,12 +52,24 @@ export function masterRoutes(db: Db, opts: { uploadDir: string }) {
       // Dibaca semua anggota (termasuk orang tua) karena tampil di kartu siswa.
       .get("/ssb/profile", requirePermission("player.read"), async (c) => {
         const [row] = await withTenant(db, ssbOf(c), (tx) =>
-          tx.select({ name: schema.ssb.name, city: schema.ssb.city, province: schema.ssb.province, key: schema.ssb.logoKey }).from(schema.ssb).limit(1),
+          tx
+            .select({
+              name: schema.ssb.name,
+              city: schema.ssb.city,
+              province: schema.ssb.province,
+              key: schema.ssb.logoKey,
+              published: isNotNull(schema.siteContent.published),
+            })
+            .from(schema.ssb)
+            .leftJoin(schema.siteContent, eq(schema.siteContent.ssbId, schema.ssb.id))
+            .limit(1),
         );
         return c.json({
           name: row?.name ?? "",
           address: [row?.city, row?.province].filter(Boolean).join(", ") || null,
           logoV: photoVersion(row?.key ?? null),
+          // Dasar alamat QR kartu siswa (`<verifyUrl>/<id siswa>`). Verifikasi publik hanya melayani SSB yang situsnya terbit.
+          verifyUrl: row?.published ? `${opts.landingUrl.replace(/\/+$/, "")}/siswa` : null,
         });
       })
       .put(

@@ -129,6 +129,9 @@ void main() {
     });
 
     test('isi QR yang dibuat kartu bisa dibaca pemindai', () {
+      final verifikasi = playerQrPayload('https://app.example.id', _p2, verifyUrl: 'https://example.id/siswa');
+      expect(verifikasi, 'https://example.id/siswa/$_p2');
+      expect(parsePlayerQr(verifikasi), _p2);
       expect(parsePlayerQr(playerQrPayload(webOriginOf('https://ssb.example.id/api'), _p2)), _p2);
     });
   });

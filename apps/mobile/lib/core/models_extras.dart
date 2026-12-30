@@ -407,8 +407,9 @@ class PlayerCard {
 
 final _uuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
-/// Isi QR kartu sama dengan web: `<alamat web>/pemain/<id siswa>`.
-String playerQrPayload(String webOrigin, String playerId) => '$webOrigin/pemain/$playerId';
+/// Isi QR kartu sama dengan web: halaman verifikasi di landing (`<verifyUrl>/<id siswa>`), atau
+/// `<alamat web>/pemain/<id siswa>` bila situs SSB belum terbit (`verifyUrl` null).
+String playerQrPayload(String webOrigin, String playerId, {String? verifyUrl}) => '${verifyUrl ?? '$webOrigin/pemain'}/$playerId';
 
 /// Alamat web dari alamat API: web memakai `/api` pada origin yang sama, jadi cukup membuang akhiran itu.
 /// Bila tidak berakhiran `/api` (mis. API lokal), dipakai origin-nya.

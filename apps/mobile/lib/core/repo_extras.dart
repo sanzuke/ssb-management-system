@@ -142,6 +142,9 @@ class ExtrasRepository {
 
   Future<NewsDetail> newsDetail(String slug) async => NewsDetail.fromJson(await api.get('/news/${Uri.encodeComponent(slug)}') as Map<String, dynamic>);
 
+  /// Dasar alamat verifikasi publik untuk QR kartu; null bila situs SSB belum terbit atau server belum mengirimnya.
+  Future<String?> verifyUrl() async => (await api.get('/ssb/profile') as Map<String, dynamic>)['verifyUrl'] as String?;
+
   Future<PlayerCard> playerCard(String id) async => PlayerCard.fromJson(await api.get('/players/${Uri.encodeComponent(id)}') as Map<String, dynamic>);
 
   /// Daftar absensi dalam JSON mentah supaya bisa disimpan di [RosterCache] untuk dipakai tanpa sinyal.

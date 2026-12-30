@@ -48,7 +48,11 @@ run("verifikasi kartu siswa dari landing", () => {
     await withTenant(db, ssbId, (tx) =>
       tx.insert(schema.siteContent).values({ ssbId, draft: konten, ...(terbit ? { published: konten, publishedAt: new Date() } : {}) }),
     );
-    return { ssbId, slug };
+    const cookie = reg.headers
+      .getSetCookie()
+      .find((c) => c.startsWith("ssb_session="))!
+      .split(";")[0]!;
+    return { ssbId, slug, cookie };
   }
   const siswa = async (ssbId: string, extra: Partial<typeof schema.player.$inferInsert> = {}) => {
     const [p] = await withTenant(db, ssbId, (tx) =>
@@ -73,6 +77,7 @@ run("verifikasi kartu siswa dari landing", () => {
         SESSION_SECRET: "x".repeat(40),
         UPLOAD_DIR: dir,
         LANDING_ORIGINS: "https://landing.test",
+        LANDING_URL: "https://landing.test/",
       },
       { google: null },
     );
@@ -133,6 +138,13 @@ run("verifikasi kartu siswa dari landing", () => {
       }
     }
     expect(pesan.size).toBe(1);
+  });
+
+  test("alamat QR kartu mengarah ke landing hanya bila situs SSB terbit", async () => {
+    const verifyUrl = async (cookie: string) =>
+      ((await (await app.request("/ssb/profile", { headers: { cookie } })).json()) as { verifyUrl: string | null }).verifyUrl;
+    expect(await verifyUrl((await akademi("e", true)).cookie)).toBe("https://landing.test/siswa");
+    expect(await verifyUrl((await akademi("f", false)).cookie)).toBeNull();
   });
 
   test("dibatasi per alamat IP", async () => {

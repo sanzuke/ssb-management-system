@@ -10,7 +10,7 @@ import '../../core/session.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 
-/// Kartu anggota siswa dengan kode QR; isi QR sama dengan kartu di web (alamat profil siswa).
+/// Kartu anggota siswa dengan kode QR; isi QR sama dengan kartu di web (halaman verifikasi).
 class PlayerCardPage extends StatelessWidget {
   const PlayerCardPage({super.key, required this.playerId, this.embedded = false});
 
@@ -39,7 +39,7 @@ class PlayerCardPage extends StatelessWidget {
               const SizedBox(height: 12),
               OutlinedButton.icon(onPressed: () => context.push('/siswa/${p.id}'), icon: const Icon(Icons.person_outline), label: const Text('Lihat profil')),
               const SizedBox(height: 8),
-              OutlinedButton.icon(onPressed: () => _showQr(context, p), icon: const Icon(Icons.qr_code_2), label: const Text('Tampilkan QR code')),
+              OutlinedButton.icon(onPressed: () => _showQr(context, repo, p), icon: const Icon(Icons.qr_code_2), label: const Text('Tampilkan QR code')),
             ],
           );
         },
@@ -48,8 +48,11 @@ class PlayerCardPage extends StatelessWidget {
   }
 
   /// QR verifikasi ditampilkan terpisah dari kartu, lengkap dengan nama dan nomor anggota.
-  void _showQr(BuildContext context, PlayerCard p) {
-    showDialog<void>(
+  Future<void> _showQr(BuildContext context, ExtrasRepository repo, PlayerCard p) async {
+    // Tanpa sinyal QR tetap tampil dengan alamat profil; pemindai absensi membaca keduanya.
+    final verifyUrl = await repo.verifyUrl().then<String?>((v) => v, onError: (_) => null);
+    if (!context.mounted) return;
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(p.fullName, textAlign: TextAlign.center),
@@ -63,7 +66,7 @@ class PlayerCardPage extends StatelessWidget {
               child: SizedBox(
                 width: 240,
                 height: 240,
-                child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id), backgroundColor: Colors.white, padding: const EdgeInsets.all(8), errorCorrectionLevel: QrErrorCorrectLevel.M),
+                child: QrImageView(data: playerQrPayload(webOriginOf(apiUrl), p.id, verifyUrl: verifyUrl), backgroundColor: Colors.white, padding: const EdgeInsets.all(8), errorCorrectionLevel: QrErrorCorrectLevel.M),
               ),
             ),
             const SizedBox(height: 12),

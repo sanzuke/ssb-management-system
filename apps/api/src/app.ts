@@ -111,7 +111,7 @@ export function createApp(
       .route("/auth", authRoutes(db, { secureCookie }))
       .route("/auth", profilePhotoRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/invitations", invitationRoutes(db, { secureCookie, webUrl, secret: env.TOKEN_SECRET ?? env.SESSION_SECRET ?? "" }))
-      .route("/", masterRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
+      .route("/", masterRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads", landingUrl: env.LANDING_URL ?? "http://localhost:5173" }))
       .route("/", playerRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", documentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", sessionRoutes(db, { notifier }))

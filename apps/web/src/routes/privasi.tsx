@@ -60,8 +60,8 @@ export default function Privasi() {
       <ul>
         <li>Data seorang siswa hanya dapat dilihat orang tua siswa itu, pelatih dan koordinator kelompok usianya, dan admin akademi.</li>
         <li>
-          Siapa pun yang memindai kode QR di kartu siswa lewat halaman verifikasi di situs publik akademi dapat melihat foto, umur, kelompok usia, dan nama
-          siswa yang disamarkan (contoh: Raf**** Ha***). Ini untuk memastikan kartu itu asli.
+          Siapa pun yang memindai kode QR di kartu siswa akan membuka halaman verifikasi di situs publik akademi dan dapat melihat foto, umur, kelompok usia,
+          dan nama siswa yang disamarkan (contoh: Raf**** Ha***). Ini untuk memastikan kartu itu asli.
         </li>
         <li>Selain itu, situs publik akademi tidak menampilkan data siswa. Nama lengkap, nilai, absensi, dan tagihan tidak pernah tampil di sana.</li>
       </ul>
