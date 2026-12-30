@@ -1460,17 +1460,15 @@ a {
 }
 .idc-logo {
   flex: none;
-  display: grid;
-  place-items: center;
   width: 12cqw;
-  height: 12cqw;
-  padding: 0.6cqw;
-  border-radius: 2cqw;
-  background: #fff;
+  height: 14.4cqw;
+  /* Logo perisai lebih tinggi dari teks kop; margin negatif menjaga ruang untuk nama siswa yang panjang. */
+  margin-block: -1.2cqw;
 }
 .idc-logo img {
-  max-width: 100%;
-  max-height: 100%;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 .idc-ssb {
