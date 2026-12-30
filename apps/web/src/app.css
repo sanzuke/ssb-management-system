@@ -1462,10 +1462,10 @@ a {
   flex: none;
   display: grid;
   place-items: center;
-  width: 8cqw;
-  height: 8cqw;
-  padding: 0.8cqw;
-  border-radius: 1.8cqw;
+  width: 12cqw;
+  height: 12cqw;
+  padding: 0.6cqw;
+  border-radius: 2cqw;
   background: #fff;
 }
 .idc-logo img {
