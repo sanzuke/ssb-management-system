@@ -1,4 +1,5 @@
 import { PDFDocument } from "pdf-lib";
+import { imageSize } from "./image-size";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const tanggal = (iso: string) =>
@@ -41,6 +42,13 @@ table.dok th { padding: 8px 10px; border: 1px solid #cfd6e6; background: #f4f6fb
 table.dok td { padding: 8px; border: 1px solid #cfd6e6; text-align: center; vertical-align: middle; height: 120mm; }
 table.dok img { max-width: 100%; max-height: 112mm; object-fit: contain; }
 table.dok.halaman-dua { break-before: page; margin-top: 0; }
+/* Ada dokumen mendatar: tinggi baris diatur agar dua baris muat di halaman kedua. */
+.campur table.dok { break-inside: avoid; }
+.campur table.dok td { height: 112mm; }
+.campur table.dok img { max-height: 104mm; }
+.campur table.dok.lebar td, .campur table.dok.tanpa-gambar td { height: auto; }
+.campur table.dok.lebar img { display: block; margin: 0 auto; max-height: 100mm; }
+.campur table.dok.lebar:first-child img { max-height: 112mm; }
 .kosong { color: #b3372a; }
 .kaki { margin-top: 20px; font-size: 8.5pt; color: #6b7390; }
 `;
@@ -56,6 +64,45 @@ const cell = (title: string, d: MatchDocument) =>
       ? `<span class="kosong">Belum diunggah</span>`
       : "Dokumen berformat PDF, terlampir pada halaman berikutnya";
 
+const isLandscape = (d: MatchDocument) => {
+  const size = isImage(d) ? imageSize(d.bytes) : null;
+  return size !== null && size.width > size.height * 1.1;
+};
+
+/**
+ * Tabel dokumen. Tanpa gambar mendatar: KK dan akta di halaman pertama, NISN dan ijazah di halaman kedua.
+ * Gambar mendatar mendapat baris sendiri selebar halaman; dokumen lain tetap berpasangan sesuai urutan.
+ */
+function documentTables(p: MatchPlayer): string {
+  const docs = [
+    { head: "Kartu Keluarga (KK)", title: "Kartu Keluarga", doc: p.kk },
+    { head: "Akta Kelahiran", title: "Akta Kelahiran", doc: p.akta },
+    { head: "NISN", title: "NISN", doc: p.nisn },
+    { head: "Ijazah", title: "Ijazah", doc: p.ijazah },
+  ];
+  const table = (row: typeof docs, cls = "") =>
+    `<table class="dok${cls}">
+<tr>${row.map((d) => `<th>${d.head}</th>`).join("")}</tr>
+<tr>${row.map((d) => `<td>${cell(d.title, d.doc)}</td>`).join("")}</tr>
+</table>`;
+  if (!docs.some((d) => isLandscape(d.doc))) return `${table(docs.slice(0, 2))}\n${table(docs.slice(2), " halaman-dua")}`;
+
+  const rows: (typeof docs)[] = [];
+  let open: typeof docs | null = null; // baris yang masih menunggu pasangan
+  for (const d of docs) {
+    if (isLandscape(d.doc)) rows.push([d]);
+    else if (open) {
+      open.push(d);
+      open = null;
+    } else {
+      open = [d];
+      rows.push(open);
+    }
+  }
+  const cls = (row: typeof docs) => (isLandscape(row[0]!.doc) ? " lebar" : row.some((d) => isImage(d.doc)) ? "" : " tanpa-gambar");
+  return `<div class="campur">${rows.map((row) => table(row, cls(row))).join("\n")}</div>`;
+}
+
 /** Pas foto kecil dengan keterangan; kotak putus-putus bila belum ada fotonya. */
 const pas = (uri: string | null, label: string) =>
   `<span class="pasfoto">${uri ? `<img src="${esc(uri)}" alt="Foto ${esc(label)}">` : `<span class="tanpa">Belum ada</span>`}${esc(label)}</span>`;
@@ -70,14 +117,7 @@ export function matchPlayerHtml(p: MatchPlayer, ssbName: string, generatedAt: Da
 <tr><th>Tanggal lahir</th><td>${esc(tanggal(p.birthDate))}</td></tr>
 <tr><th>Nama orang tua/wali</th><td>${p.motherName ? esc(p.motherName) : "-"}</td></tr>
 </table>
-<table class="dok">
-<tr><th>Kartu Keluarga (KK)</th><th>Akta Kelahiran</th></tr>
-<tr><td>${cell("Kartu Keluarga", p.kk)}</td><td>${cell("Akta Kelahiran", p.akta)}</td></tr>
-</table>
-<table class="dok halaman-dua">
-<tr><th>NISN</th><th>Ijazah</th></tr>
-<tr><td>${cell("NISN", p.nisn)}</td><td>${cell("Ijazah", p.ijazah)}</td></tr>
-</table>
+${documentTables(p)}
 <p class="kaki">Dibuat ${esc(generatedAt.toLocaleString("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }))} WIB.</p>
 </body></html>`;
 }
