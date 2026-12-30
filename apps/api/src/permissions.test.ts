@@ -60,6 +60,9 @@ describe("matriks izin (tanpa database)", () => {
       // Donasi dari landing tanpa akun: berstatus menunggu sampai admin mengonfirmasi; dibatasi laju dan kolom jebakan bot.
       "POST /public/site/:slug/fundraising/:id/pledge",
       // Merchandise untuk landing: daftar produk tanpa harga modal, dan pesanan yang dibatasi laju serta kolom jebakan bot.
+      // Verifikasi kartu siswa dari landing: hanya nama tersamar, umur, KU, dan foto siswa aktif; dibatasi per IP.
+      "GET /public/site/:slug/players/:id",
+      "GET /public/site/:slug/players/:id/photo",
       "GET /public/merchandise/products",
       "POST /public/merchandise/orders",
       "GET /public/seo/:slug/berita",

@@ -16,6 +16,7 @@ import { mailboxRoutes, type MailboxAdmin } from "./mailboxes";
 import { talentRoutes } from "./talent";
 import { newsRoutes, postRoutes, publicPostRoutes } from "./posts";
 import { seoRoutes } from "./seo";
+import { playerVerifyRoutes } from "./player-verify";
 import { publicSiteRoutes, siteRoutes } from "./site";
 import { memberRoutes } from "./members";
 import { invitationRoutes } from "./invitations";
@@ -133,6 +134,8 @@ export function createApp(
           onPesanTrial: deps.onPesanTrial,
         }),
       )
+      // Setelah publicSiteRoutes: aturan CORS /public/* dipasang di sana.
+      .route("/", playerVerifyRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads" }))
       .route("/", mailboxRoutes(deps.mailboxes ?? null))
       .route("/", talentRoutes(db, { uploadDir: env.UPLOAD_DIR ?? "./uploads", notifier, mailer: deps.mailer ?? null, webUrl, logger }))
       .route("/", newsRoutes(db, { publicApiUrl: env.PUBLIC_API_URL ?? "http://localhost:3000" }))

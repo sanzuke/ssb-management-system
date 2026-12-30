@@ -253,7 +253,7 @@ export type PublicSiteOptions = {
 
 /**
  * API publik untuk landing page, tanpa sesi. SSB dikenali dari kode SSB di alamat, bukan dari input lain.
- * Hanya konten yang sudah diterbitkan yang keluar; data siswa tidak pernah terlibat.
+ * Hanya konten yang sudah diterbitkan yang keluar; data siswa hanya lewat player-verify.ts.
  */
 export function publicSiteRoutes(db: Db, opts: PublicSiteOptions) {
   const lim = opts.trialLimit ?? { perIp: 5, perSsb: 100, windowMs: 60 * 60 * 1000 };

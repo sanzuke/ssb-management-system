@@ -105,7 +105,7 @@ export default function KartuPemain() {
                 <footer class="idc-kaki">{location.host}</footer>
               </article>
               </div>
-              <p class="petunjuk idc-ket">Tunjukkan kartu ke pelatih saat tiba di lapangan. Kode QR membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya.</p>
+              <p class="petunjuk idc-ket">Tunjukkan kartu ke pelatih saat tiba di lapangan. Kode QR membuka profil siswa, dan hanya akun yang berhak yang bisa melihat isinya. Lewat halaman verifikasi di situs akademi, siapa pun yang memindainya hanya melihat foto, umur, kelompok usia, dan nama yang disamarkan.</p>
               <div class="kartu-aksi">
                 <button class="tombol utama" type="button" onClick={() => window.print()}>
                   Cetak kartu

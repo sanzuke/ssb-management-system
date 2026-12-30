@@ -4,7 +4,7 @@ import HalamanDokumen from "~/components/HalamanDokumen";
 
 export default function Privasi() {
   return (
-    <HalamanDokumen judul="Kebijakan privasi" diperbarui="6 Desember 2026">
+    <HalamanDokumen judul="Kebijakan privasi" diperbarui="30 Desember 2026">
       <Title>Kebijakan privasi · SSB App</Title>
       <p>
         Aplikasi SSB App (nama di toko aplikasi: Family United) dipakai pelatih, orang tua, dan pengurus Family United Football Academy untuk mengelola jadwal
@@ -20,8 +20,8 @@ export default function Privasi() {
         </li>
         <li>
           <strong>Data siswa</strong> yang dimasukkan akademi atau orang tua: nama, tanggal lahir, NISN, posisi bermain, tinggi dan berat badan, foto, kelompok
-          usia, nama orang tua/wali dan fotonya (untuk keperluan data pertandingan), serta berkas yang diunggah orang tua seperti kartu keluarga, akta kelahiran, NISN, ijazah,
-          dan raport sekolah.
+          usia, nama orang tua/wali dan fotonya (untuk keperluan data pertandingan), serta berkas yang diunggah orang tua seperti kartu keluarga, akta
+          kelahiran, NISN, ijazah, dan raport sekolah.
         </li>
         <li>
           <strong>Kegiatan latihan:</strong> kehadiran, penilaian, rapor, rencana pengembangan, lencana, dan catatan cedera.
@@ -59,7 +59,11 @@ export default function Privasi() {
       <h2>Siapa yang dapat melihat</h2>
       <ul>
         <li>Data seorang siswa hanya dapat dilihat orang tua siswa itu, pelatih dan koordinator kelompok usianya, dan admin akademi.</li>
-        <li>Landing page publik akademi tidak pernah menampilkan nama, foto, nilai, absensi, atau tagihan siswa.</li>
+        <li>
+          Siapa pun yang memindai kode QR di kartu siswa lewat halaman verifikasi di situs publik akademi dapat melihat foto, umur, kelompok usia, dan nama
+          siswa yang disamarkan (contoh: Raf**** Ha***). Ini untuk memastikan kartu itu asli.
+        </li>
+        <li>Selain itu, situs publik akademi tidak menampilkan data siswa. Nama lengkap, nilai, absensi, dan tagihan tidak pernah tampil di sana.</li>
       </ul>
 
       <h2>Layanan pihak ketiga</h2>

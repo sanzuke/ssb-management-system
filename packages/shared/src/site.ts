@@ -164,6 +164,9 @@ export type SiteAdminView = {
   updatedAt: string | null;
 };
 
+/** Hasil pindai QR kartu siswa di landing. Nama sudah disamarkan API; id, tanggal lahir, dan data lain tidak ikut. */
+export type PublicPlayerCard = { name: string; age: number; ageGroup: string | null; photoV: string | null };
+
 /** Isi GET /public/site/:slug: hanya versi terbit. */
 export type SitePublicView = {
   slug: string;
