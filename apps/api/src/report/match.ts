@@ -38,8 +38,9 @@ table.data td { padding: 9px 10px; border: 1px solid #cfd6e6; font-weight: 700; 
 h2 { font-size: 11pt; margin: 14px 0 6px; }
 table.dok { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 10px; }
 table.dok th { padding: 8px 10px; border: 1px solid #cfd6e6; background: #f4f6fb; color: #6b7390; font-weight: 600; text-align: left; }
-table.dok td { padding: 8px; border: 1px solid #cfd6e6; text-align: center; vertical-align: middle; height: 78mm; }
-table.dok img { max-width: 100%; max-height: 72mm; object-fit: contain; }
+table.dok td { padding: 8px; border: 1px solid #cfd6e6; text-align: center; vertical-align: middle; height: 120mm; }
+table.dok img { max-width: 100%; max-height: 112mm; object-fit: contain; }
+table.dok.halaman-dua { break-before: page; margin-top: 0; }
 .kosong { color: #b3372a; }
 .kaki { margin-top: 20px; font-size: 8.5pt; color: #6b7390; }
 `;
@@ -73,7 +74,7 @@ export function matchPlayerHtml(p: MatchPlayer, ssbName: string, generatedAt: Da
 <tr><th>Kartu Keluarga (KK)</th><th>Akta Kelahiran</th></tr>
 <tr><td>${cell("Kartu Keluarga", p.kk)}</td><td>${cell("Akta Kelahiran", p.akta)}</td></tr>
 </table>
-<table class="dok">
+<table class="dok halaman-dua">
 <tr><th>NISN</th><th>Ijazah</th></tr>
 <tr><td>${cell("NISN", p.nisn)}</td><td>${cell("Ijazah", p.ijazah)}</td></tr>
 </table>

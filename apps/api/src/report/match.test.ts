@@ -34,7 +34,7 @@ test("gambar berada di dalam tabel; PDF hanya ditandai karena digabung terpisah;
   expect(html).toContain('<img src="data:image/png;base64,');
   expect(html.match(/<img /g)?.length).toBe(2);
   expect(html).toMatch(/<td><img [^>]*><\/td><td>Dokumen berformat PDF/);
-  expect(html).not.toContain("break-before");
+  expect(html).toContain('<table class="dok halaman-dua">'); // NISN dan ijazah di halaman kedua
   expect(html).toContain("<td>-</td>");
 });
 

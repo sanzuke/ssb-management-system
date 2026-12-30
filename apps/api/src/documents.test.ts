@@ -262,7 +262,8 @@ run("berkas siswa: API dan batas data per role", () => {
     expect(res.headers.get("content-type")).toBe("application/pdf");
     expect(res.headers.get("cache-control")).toContain("no-store");
     const out = await PDFDocument.load(new Uint8Array(await res.arrayBuffer()));
-    expect(out.getPageCount()).toBe(1 + 1 + 2 + 2 + 2); // Bima: data; Ali: data + KK, NISN, ijazah masing-masing 2 halaman
+    // Tiap siswa 2 halaman data (KK dan akta; NISN dan ijazah). Ali menambah 3 PDF lampiran (KK, NISN, ijazah) masing-masing 2 halaman.
+    expect(out.getPageCount()).toBe(2 + 2 + 2 + 2 + 2);
   }, 90_000);
 
   test("SSB lain tidak bisa membaca berkas (isolasi tenant)", async () => {
